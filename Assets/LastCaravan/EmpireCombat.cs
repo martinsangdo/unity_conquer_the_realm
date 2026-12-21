@@ -65,7 +65,7 @@ namespace LastCaravan
             if(push.sqrMagnitude>.001f)
             {
                 var next=pos+Vector2.ClampMagnitude(push*.37f,5);
-                if(EmpireMap.Walkable(next))u.Pos=next;
+                if(Map.Walkable(next))u.Pos=next;
             }
         }
         public bool Attack(Unit u,Entity target)
@@ -80,6 +80,8 @@ namespace LastCaravan
         {
             if(!target.Enemy&&!(target is Unit neutral&&neutral.Kind==Role.Beast))
                 Sound?.Invoke(Cue.Alarm,target.Pos);
+            if(target==Rival&&BossAlive)return;
+            if(target==Boss&&BossShieldRemaining>0)amount*=.5f;
             target.HP=Max(0,target.HP-amount);
             target.Flash=.18f;
             if(target is Unit beast && beast.Kind==Role.Beast && attacker!=null)
@@ -107,22 +109,30 @@ namespace LastCaravan
             Damage(e,b.Capital?9:b.Kind==Site.Castle?42:30);
             Fx(b.Pos,e.Pos,0);
         }
+        static float AttackRange(Entity target,float reach,bool ranged)
+        {
+            if(target is Building building)return reach+Radius(building.Kind);
+            return ranged?reach:36f;
+        }
+
         void Combat(Unit u)
         {
             if(u.Sheltered)return;
             bool healer=u.Kind==Role.Healer;
             bool beast=u.Kind==Role.Beast;
+            bool longRange=u.Kind==Role.Ranger||Level==2&&IsSpecial(u);
             if(u.Target!=null&&(!u.Target.Active||u.Target is Unit {Sheltered:true}))Order(u,Job.Idle);
             if(u.Task==Job.Idle&&!beast&&u.Kind!=Role.Worker)
             {
-                u.Target=Closest(u,u.Kind==Role.Scout?58:u.Kind==Role.Ranger?520:465,healer);
+                u.Target=Closest(u,u.Kind==Role.Scout?58:longRange?520:465,healer);
                 if(!healer&&u.raider&&u.Target==null)u.Target=Capital;
             }
-            var aim=u.Target;
+            // Keep the hall as the saved order so a siege resumes when its guard falls.
+            var aim=u.Target==Rival&&BossAlive?Boss:u.Target;
             if(aim==null)return;
             bool ranged=u.Kind==Role.Ranger||u.Kind==Role.Archer||u.Kind==Role.Mage||healer;
-            float reach=u.Kind==Role.Ranger?520:ranged?360:58;
-            float range=reach+(aim is Building b?Radius(b.Kind):0);
+            float reach=longRange?520:ranged?360:58;
+            float range=AttackRange(aim,reach,ranged);
             // Keep the march order while tending nearby allies. Stop short of the target.
             if(healer && u.Task==Job.Attack)
             {
@@ -136,13 +146,13 @@ namespace LastCaravan
                 range=reach;
             }
             // A long-distance siege order should not march through a defending army.
-            if(u.Task==Job.Attack && aim is Building && Dist(u.Pos,aim.Pos)>range)
+            if(u.Task==Job.Attack && (aim is Building||aim==Boss) && Dist(u.Pos,aim.Pos)>range)
             {
                 var defender=Closest(u,ranged?reach:125);
-                if(defender!=null && defender!=aim)
+                if(defender!=null && defender!=aim && !(defender==Rival&&BossAlive))
                 {
                     aim=defender;
-                    range=reach+(aim is Building wall?Radius(wall.Kind):0);
+                    range=AttackRange(aim,reach,ranged);
                 }
             }
             if(Dist(u.Pos,aim.Pos)>range)
@@ -171,7 +181,7 @@ namespace LastCaravan
             Damage(aim,power,u);
             if(u.Kind==Role.Mage)
                 foreach(var other in Units)
-                    if(aim!=other&&!other.Sheltered&&other.Active&&other.Enemy!=u.Enemy&&other.Kind!=Role.Beast&&Dist(aim.Pos,other.Pos)<120)
+                    if(aim!=other&&!other.Sheltered&&other.Active&&other.Enemy!=u.Enemy&&other.Kind!=Role.Beast&&Dist(aim.Pos,other.Pos)<(IsSpecial(u)?210:120))
                         Damage(other,power*.5f);
         }
 
@@ -181,9 +191,13 @@ namespace LastCaravan
         static readonly Vector2[] Plots={new(-345,260),new(240,190),new(-305,-300),new(-580,0),
             new(425,300),new(280,520),new(-55,560),new(-340,550)};
         int built;
-        // The shortcut never overrides orders. Reserve only surplus combatants near home.
-        internal bool SiegeReady(System.Collections.Generic.List<Unit> squad=null)
+        // Recommend a force large enough to reach a defended capital together.
+        // The army panel still permits a manual attack at any size.
+        const int SuggestedSiegeSize=18;
+        internal bool SiegeReady(System.Collections.Generic.List<Unit> squad)=>SiegeReady(out _,squad);
+        internal bool SiegeReady(out int guards,System.Collections.Generic.List<Unit> squad=null)
         {
+            guards=0;
             static bool AvailableTroop(Unit u)=>u.Active&&!u.Enemy&&!u.Sheltered&&u.Task==Job.Idle&&
                 u.Target==null&&u.Kind!=Role.Worker&&u.Kind!=Role.Scout&&u.Kind!=Role.Beast;
             static bool Melee(Unit u)=>u.Kind==Role.Knight||u.Kind==Role.Elite||u.Kind==Role.King;
@@ -205,7 +219,10 @@ namespace LastCaravan
                 if(first==null)first=u;
                 else {second=u;break;}
             }
-            if(second==null)return false;
+            // After a conquest most idle troops can be at the captured castle.
+            // Missing home guards must not strand a full army there.
+            guards=second!=null?2:first!=null?1:0;
+            if(melee+ranged+healers<SuggestedSiegeSize)return false;
             if(squad!=null)
                 foreach(var u in Units)
                     if(u!=first&&u!=second&&AvailableTroop(u))squad.Add(u);
@@ -244,8 +261,9 @@ namespace LastCaravan
             nextRaid=Time+125;
             Rival=Base(NextCapital(),true);
             StartSettlement(Rival);
+            if(Freed==KingdomCount-1)SpawnBoss();
             for(int i=0;i<2+Freed;i++)
-                Soldier(RaidRoster[i],Rival.Pos+new Vector2(-215,i*70-100),true);
+                Soldier(i==0&&Level!=0?SpecialRole:RaidRoster[i],Rival.Pos+new Vector2(-215,i*70-100),true);
             Supply();
         }
         Vector2 NextCapital()
@@ -261,6 +279,7 @@ namespace LastCaravan
                 if(Max(Abs(x),Abs(y))!=ring)continue;
                 var point=center+new Vector2(x,y)*750;
                 if(point.x<900||point.x>EmpireMap.Width-900||point.y<900||point.y>EmpireMap.Height-900)continue;
+                if(!Map.CanBuild(point,900))continue;
                 float space=float.MaxValue;
                 foreach(var b in Buildings)space=Min(space,Dist(b.Pos,point));
                 if(space<clearance)continue;
@@ -289,17 +308,27 @@ namespace LastCaravan
             new[]{Role.Knight,Role.Archer,Role.Scout,Role.Healer},
             new[]{Role.Knight,Role.Archer,Role.Elite,Role.Mage,Role.Healer,Role.Scout}
         };
+        Role SpecialRole=>Level switch {1=>Role.Scout,2=>Role.Archer,3=>Role.Elite,4=>Role.Mage,_=>Role.Knight};
+        public bool IsSpecial(Unit u)=>Level!=0&&u!=null&&u.Enemy&&u.Kind==SpecialRole;
         Role[] RaidRoster=>RaidRosters[Freed];
         readonly int[] reserves=new int[(int)Role.Ranger+1];
 
+        // Cap reinforcement pressure independently of the player's troop cap.
+        // Count units on the march and in training as well as the garrison.
+        const int RivalArmyLimit=12, RaidLimit=6;
         void RecruitRaiders(Building b)
         {
-            if(PopulationError(Role.Knight,true)!=null)return;
+            int committed=rival.population+rival.queued-WorkerCount(true)-WorkerReservations(true);
+            if(committed>=RivalArmyLimit||PopulationError(Role.Knight,true)!=null)return;
             int fewest=int.MaxValue;
             Role? choice=null;
             Price price=default;
-            foreach(var role in RaidRoster)
+            var roster=RaidRoster;
+            // Give local troops first claim on recruitment when reserves are tied.
+            for(int i=Level==0?0:-1;i<roster.Length;i++)
             {
+                var role=i<0?SpecialRole:roster[i];
+                if(Level!=0&&i>=0&&role==SpecialRole)continue;
                 if(b.Kind==Site.Range&&role!=Role.Archer)continue;
                 int count=reserves[(int)role];
                 if(count>=fewest||role==Role.Healer&&count>=1)continue;
@@ -321,14 +350,14 @@ namespace LastCaravan
 
         void DispatchRaid()
         {
-            int limit=3+raids,remaining=limit;
+            int limit=Min(RaidLimit,3+raids),remaining=limit;
             bool hasHealer=false;
             void Send(Role role)
             {
                 if(remaining==0||role==Role.Healer&&(hasHealer||remaining==limit))return;
                 foreach(var u in Units)
                 {
-                    if(!u.Enemy||!u.Active||u.Sheltered||u.raider||u.Kind!=role)continue;
+                    if(!u.Enemy||!u.Active||u.Sheltered||u.raider||u==Boss||u.Kind!=role)continue;
                     u.raider=true;
                     if(role==Role.Healer)
                     {
@@ -340,6 +369,7 @@ namespace LastCaravan
                 }
             }
             var roster=RaidRoster;
+            if(Level!=0)Send(SpecialRole);
             while(remaining>0)
             {
                 int before=remaining;
@@ -362,7 +392,7 @@ namespace LastCaravan
             foreach(var u in Units)
             {
                 if(!u.Enemy||!u.Active)continue;
-                if(!u.raider)reserves[(int)u.Kind]++;
+                if(!u.raider&&u!=Boss)reserves[(int)u.Kind]++;
                 if(u.Kind!=Role.Worker)continue;
                 workers++;
                 if(u.Task==Job.Idle&&Time>=u.IdleUntil)builder=u;
@@ -387,7 +417,7 @@ namespace LastCaravan
                 {
                     Site kind=Plan[built];
                     Pay(rival,Cost(kind));
-                    var site=Place(kind,EmpireMap.Snap(Rival.Pos+Plots[built++]),true);
+                    var site=Place(kind,Map.Snap(Rival.Pos+Plots[built++]),true);
                     Order(builder,Job.Build,site);
                 }
                 else

@@ -15,14 +15,59 @@ namespace LastCaravan
         const int W=160,H=100;
         readonly byte[] cells=new byte[W*H];
         public static readonly Rect Tile=new(0,0,1,1);
+        public readonly Texture2D Fortresses;
+        readonly Texture2D[] armies=new Texture2D[5];
+        public Texture2D Army(int level)
+        {
+            if(!armies[level])armies[level]=Resources.Load<Texture2D>("Convoy/army"+level);
+            return armies[level];
+        }
+        public Texture2D Buildings {get;private set;}
+        public bool HasWalkAtlas {get;private set;}
+        public bool HasAttackAtlas {get;private set;}
+        public void SetTerrain(Empire run)
+        {
+            mat.SetTexture("_Raiders",Army(run.Level));
+            var walk=Resources.Load<Texture2D>("Convoy/walk"+run.Level);
+            HasWalkAtlas=walk!=null;
+            mat.SetTexture("_Walk",walk);
+            var attack=Resources.Load<Texture2D>("Convoy/attack"+run.Level);
+            HasAttackAtlas=attack!=null;
+            mat.SetTexture("_Attack",attack);
+            Buildings=Resources.Load<Texture2D>("Convoy/town"+run.Level);
+            mat.SetTexture("_Buildings",Buildings);
+            mat.SetTexture("_Animals",run.Level==0?null:Resources.Load<Texture2D>("Convoy/animals"+run.Level));
+            var terrain=run.Map;
+            var bands=new Vector4[3];
+            var passages=new Vector4[3];
+            for(int i=0;i<terrain.Bands.Length;i++)
+            {
+                var b=terrain.Bands[i];
+                bands[i]=new Vector4(b.Center,b.HalfWidth,b.Gap,1);
+                passages[i]=b.Lanes;
+            }
+            mat.SetVectorArray("_Bands",bands);
+            mat.SetVectorArray("_Lanes",passages);
+            mat.SetVector("_Crossings",new Vector4(terrain.Horizontal?1:0,terrain.Legacy?1:0,0,run.Level));
+        }
+        public void SetWeather(Empire run)
+        {
+            var p=run.WeatherCenter;
+            mat.SetVector("_Squall",new Vector4(p.x,p.y,run.WeatherActive?Empire.WeatherRadius:0,run.Time));
+        }
         public EmpireBatch(Texture atlas)
         {
             mesh.MarkDynamic();
             mat=new Material(Resources.Load<Shader>("EmpireField"));
             mat.SetTexture("_Town",atlas);
+            Fortresses=Resources.Load<Texture2D>("Convoy/fortresses");
+            mat.SetTexture("_Fortresses",Fortresses);
             mat.SetTexture("_Motion",Resources.Load<Texture2D>("Convoy/motion"));
+            mat.SetTexture("_Regalia",Resources.Load<Texture2D>("Convoy/regalia"));
+            mat.SetTexture("_Bosses",Resources.Load<Texture2D>("Convoy/bosses"));
             mat.SetTexture("_Stronghold",Resources.Load<Texture2D>("Convoy/stronghold"));
-            mat.SetTexture("_Woodland",Resources.Load<Texture2D>("Convoy/woodland"));
+            mat.SetTexture("_Scenery",Resources.Load<Texture2D>("Convoy/scenery"));
+            mat.SetTexture("_Flora",Resources.Load<Texture2D>("Convoy/flora"));
             turf=new Texture2D(256,256,TextureFormat.RGB24,true);
             var px=new Color32[256*256];
             uint seed=671;

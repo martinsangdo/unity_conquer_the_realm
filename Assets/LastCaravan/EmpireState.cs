@@ -108,6 +108,15 @@ namespace LastCaravan
             // Optional tail keeps existing first-kingdom saves readable.
             w.Write(Freed);
             w.Write(rival.upgrades);
+            // Presence of this extension distinguishes a defeated boss from an old save.
+            if(Freed==KingdomCount-1)
+            {
+                w.Write(castEnd);
+                w.Write(shieldEnd);
+                w.Write(nextCast);
+                Point(BossOrigin);
+                Point(BossAim);
+            }
 
         }
 
@@ -117,8 +126,10 @@ namespace LastCaravan
             for(int i=0;i<count;i++)list.Add(new T());
         }
 
-        internal Empire(BinaryReader r)
+        internal Empire(BinaryReader r,int level=0,bool legacy=false)
         {
+            Map=new EmpireMap(level,legacy);
+            Level=level;
             Allocate(Units,r.ReadInt32());
             Allocate(Buildings,r.ReadInt32());
             Allocate(Nodes,r.ReadInt32());
@@ -227,6 +238,19 @@ namespace LastCaravan
             }
             if(Capital==null||Rival==null||Capital==Rival||!Capital.Active||!Rival.Active)
                 throw new InvalidDataException("Missing capital");
+            if(Freed==KingdomCount-1)
+            {
+                if(r.BaseStream.Position==r.BaseStream.Length)SpawnBoss();
+                else
+                {
+                    Boss=Warlord;
+                    castEnd=r.ReadSingle();
+                    shieldEnd=r.ReadSingle();
+                    nextCast=r.ReadSingle();
+                    BossOrigin=Point();
+                    BossAim=Point();
+                }
+            }
         }
     }
 }

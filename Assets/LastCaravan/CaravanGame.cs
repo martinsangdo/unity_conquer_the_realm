@@ -38,6 +38,7 @@ namespace LastCaravan
 #if UNITY_EDITOR
                 if(Testing){StartEmpire(true);return;}
 #endif
+                BeginChanceSession();
                 studioSplash=Resources.Load<Texture2D>("Convoy/StudioSplash");
                 if(studioSplash==null)StartEmpire(true);
                 return;
@@ -105,6 +106,12 @@ namespace LastCaravan
 
         void Update()
         {
+            if(showingAd!=null)
+            {
+                if(Application.isFocused&&Time.realtimeSinceStartupAsDouble>=showDeadline)
+                    FinishChance(showingAd,true);
+                return;
+            }
             if(studioSplash!=null)
             {
                 if(splashEndsAt==0)return;
@@ -119,6 +126,8 @@ namespace LastCaravan
 #if UNITY_ANDROID && !UNITY_EDITOR
             if(Input.GetKeyDown(KeyCode.Escape))
             {
+                if(settings!=SettingsPage.Closed){SettingsBack();return;}
+                if(levelPicker&&(pendingLevel>=0||atlasOpen||EmpireEnded)){CloseLevelPicker();return;}
                 SaveEmpire();
                 Application.Quit();
                 return;
@@ -306,6 +315,7 @@ namespace LastCaravan
 
         void OnGUI()
         {
+            if(showingAd!=null)return;
             if(studioSplash!=null)
             {
                 if(Event.current.type!=EventType.Repaint)return;

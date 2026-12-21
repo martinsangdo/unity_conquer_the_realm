@@ -7,6 +7,9 @@ namespace LastCaravan
 {
     public partial class CaravanGame
     {
+        // Original Emerald files start with a unit count. Later classic maps
+        // use -1..-4. Keep those formats when continuing an existing campaign.
+        const int RegionalMapTag=-100;
         static string EmpirePath=>Path.Combine(Application.persistentDataPath,"empire-v1.dat");
 
         void OnApplicationPause(bool suspended)
@@ -21,9 +24,34 @@ namespace LastCaravan
 #if UNITY_EDITOR
             if(Testing)return;
 #endif
-            if(!EmpireEnded)atlasOpen=true;
+            if(!EmpireEnded&&!levelPicker)atlasOpen=true;
             pressing=boxSelect=panning=multi=false;
             SaveEmpire();
+        }
+
+        void ResetEmpire()
+        {
+            try
+            {
+#if UNITY_EDITOR
+                if(!Testing)
+#endif
+                {
+                    File.Delete(EmpirePath+".tmp");
+                    File.Delete(EmpirePath);
+                }
+            }
+            catch(Exception e)
+            {
+                Debug.LogWarning("Could not reset Empire: "+e.Message);
+                settings=SettingsPage.ResetFailed;
+                return;
+            }
+            ResetDefeats();
+            settings=SettingsPage.Closed;
+            StartEmpire();
+            // As on first launch, suppress autosaves until a level is chosen.
+            levelPicker=true;
         }
 
         void SaveEmpire()
@@ -31,7 +59,7 @@ namespace LastCaravan
 #if UNITY_EDITOR
             if(Testing)return;
 #endif
-            if(EmpireRun==null)return;
+            if(EmpireRun==null||levelPicker&&!atlasOpen)return;
             try
             {
                 string path=EmpirePath;
@@ -48,6 +76,8 @@ namespace LastCaravan
                 writer.Write(map.Zoom);
                 writer.Write(assigned);
                 writer.Write(field.FogCells);
+                if(!EmpireRun.Map.Legacy)writer.Write(RegionalMapTag-EmpireRun.Level);
+                else if(EmpireRun.Level!=0)writer.Write(-EmpireRun.Level);
                 EmpireRun.WriteState(writer);
                 writer.Flush();
                 using var hash=SHA256.Create();
@@ -81,9 +111,20 @@ namespace LastCaravan
                 float zoom=reader.ReadSingle();
                 bool hadOrders=reader.ReadBoolean();
                 var fog=reader.ReadBytes(field.FogCells.Length);
-                var restored=new Empire(reader);
+                int marker=reader.ReadInt32();
+                bool legacy=marker>RegionalMapTag;
+                int level=!legacy?RegionalMapTag-marker:marker<0?-marker:0;
+                if(level>=LevelNames.Length)throw new InvalidDataException("Unknown level");
+                if(marker>=0)stream.Position-=sizeof(int);
+                var restored=new Empire(reader,level,legacy);
                 if(stream.Position!=size)throw new InvalidDataException();
 
+                if(level!=0||legacy)
+                {
+                    // Recreate decorative clearings from the original, unharvested map.
+                    EmpireRun=new Empire(level,legacy);
+                    SeedWoodland();
+                }
                 RestoreWildlife(restored);
                 EmpireRun=restored;
                 assigned=hadOrders;

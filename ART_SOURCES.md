@@ -40,7 +40,7 @@ All eight PNGs in `Assets/LastCaravan/Resources/Convoy` were generated with the 
 
 The ninth image, overland.png, was generated with the same built-in tool for the overhead revision. Prompt summary — an illustrated high overhead 16:9 strategy map with one winding gold road from a village to a mountain castle, through woodland and across a river, without UI, units or lettering. TerrainGrid.cs traces the painted road and defines the passable terrain, river crossing and landmark boundaries. Update those positions when replacing the map. CaravanMap.cs handles the camera and projection. The playable camera and overview share this map. The original autumn and bridge backgrounds are retained for reference.
 
-Level 1 woodland.png — original transparent sprite sheet generated with the built-in image tool. Includes deer, rabbits, mallards, cattails, flowers, ponds, mossy rocks and a fallen log. Woodland.cs defines the sprite bounds.
+Level 1 woodland.png — original transparent sprite sheet generated with the built-in image tool. Includes deer, rabbits, mallards, cattails, flowers, ponds, mossy rocks and a fallen log. The five-level map now uses the regional scenery atlases below.
 
 ### Empire unit animation
 
@@ -53,3 +53,35 @@ The built-in image generator created the gold castle crown and the separate Andr
 ### Studio splash
 
 `Assets/LastCaravan/Resources/Convoy/StudioSplash.png` is an unchanged copy of the supplied `splash_icon_512x512.png`. It appears only at startup, centered on white for one second. The game and launcher artwork remain separate.
+
+### Regional enemies
+
+The built-in image generator created `Assets/LastCaravan/Resources/Convoy/raiders.png`. Its rows show the Sand Rider, Reed Archer, Iron Guard and Cinder Mage. Each row contains an idle pose, two running poses and an attack. `EmpireArt.cs` defines the UV rectangles used in battle and the level picker.
+
+### Final bosses
+
+The built-in image generator created `Assets/LastCaravan/Resources/Convoy/bosses.png`. The rows contain the Oak Warden, Dune Tyrant, Fen Oracle, Frost Giant and Ash Regent. Each has idle, stride, attack and casting poses. `EmpireBossView.cs` defines the sprite bounds and `EmpireField.shader` filters the translucent background.
+
+### Rival castles
+
+The built-in image generator created `Assets/LastCaravan/Resources/Convoy/fortresses.png`. The top row contains Emerald Valley, Amber Dunes and Mistfen. The lower row contains Frost Pass and Ember Reach. The battlefield and overview map share the sprite bounds in `EmpireArt.cs`. Captured castles continue to use the player settlement artwork.
+
+### Regional vegetation and scenery
+
+The built-in image generator created two transparent atlases in `Assets/LastCaravan/Resources/Convoy`. Each row corresponds to a level in picker order. The four columns of `flora.png` contain two tree species, fruit and a decorative shrub. The four columns of `scenery.png` contain a rock formation, a gold deposit, a fishing pond and ground cover. `Woodland.cs` defines the sprite bounds. Wildlife animations remain in `motion.png`.
+
+## Regional settlements and wildlife
+
+The AI-generated sprite sheets in `Assets/LastCaravan/Resources/Convoy` use campaign order from Emerald Valley (0) through Ember Reach (4). Each `town0.png` through `town4.png` contains 13 buildings indexed by `Empire.Site` in `EmpireRegionalArt.cs`. The four `animals1.png` through `animals4.png` sheets each supply four poses per group in large prey, small prey, predator and fish order. Emerald Valley keeps the original woodland wildlife art.
+
+## Player outfits
+
+`Assets/LastCaravan/Resources/Convoy/regalia.png` is an original AI-generated transparent equipment sheet. Rows follow campaign order and columns contain caps, headdresses, helms, caster hats and crowns. `EmpireRegalia.cs` positions them over the existing animated bodies in `motion.png`. The field shader applies regional fabric colors only to player characters.
+
+## Enemy armies
+
+The five AI-generated transparent `Resources/Convoy/army0.png` through `army4.png` sheets follow campaign order. Each 1024 × 1536 sheet has six rows (knight, archer, scout, elite, mage, healer) and four columns (ready, two running strides, strike). `EmpireArt.cs` stores pixel bounds for the irregular gutters. The level picker uses the same sheets as the battlefield. The former shared raiders sheet is no longer used by the campaign renderer.
+
+The AI-generated walk cycles in `Resources/Convoy/walk0.png` through `walk4.png` use the corresponding army sheets and `bosses.png` as design references. Each 1536 × 1344 atlas contains eight frames per row in 192 × 192 cells. Rows follow the six army classes above, then the regional boss. Each character uses a consistent scale and a foot baseline 180 pixels from the cell top. The original sheets supply idle, strike and spell poses.
+
+The AI-generated attack cycles in `Resources/Convoy/attack0.png` through `attack4.png` use the corresponding original army and boss sheets as references. Each atlas has the same eight columns, seven character rows and 192-pixel cells as the walking sheets. A resting figure occupies about 60% of the cell height to leave space for weapon swings and spell effects. The eight frames play over 0.36 seconds. Boss spell warnings still use the original cast poses.

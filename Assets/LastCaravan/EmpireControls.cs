@@ -10,6 +10,27 @@ namespace LastCaravan
     public partial class CaravanGame
     {
         bool atlasOpen,buildingMenu,boxSelect;
+        enum SettingsPage { Closed, Main, ConfirmReset, ResetFailed }
+        SettingsPage settings;
+
+        void SettingsBack()
+        {
+            settings=settings==SettingsPage.Main?SettingsPage.Closed:SettingsPage.Main;
+            pressing=false;
+        }
+
+        void SettingsTap(Vector2 p)
+        {
+            if(settings==SettingsPage.Main)
+            {
+                if(Near(p,800,420,540,104))settings=SettingsPage.ConfirmReset;
+                else if(Near(p,800,568,360,104))SettingsBack();
+                return;
+            }
+            if(Near(p,570,568,360,104))SettingsBack();
+            else if(Near(down,1030,568,360,104)&&Near(p,1030,568,360,104))ResetEmpire();
+        }
+
         const double SelectionDelay=.4;
         double selectionReadyAt;
         bool HoldReady=>Time.realtimeSinceStartupAsDouble>=selectionReadyAt;
@@ -39,6 +60,16 @@ namespace LastCaravan
         {
             FitEmpire();
             var r=EmpireRun;
+            if(settings!=SettingsPage.Closed)
+            {
+                if(Input.GetKeyDown(KeyCode.Escape))SettingsBack();
+                return;
+            }
+            if(levelPicker)
+            {
+                if(Input.GetKeyDown(KeyCode.Escape))CloseLevelPicker();
+                return;
+            }
             if(Input.GetKeyDown(KeyCode.Escape)&&!EmpireEnded)
             {
                 SaveEmpire();
@@ -71,8 +102,10 @@ namespace LastCaravan
                     (Input.GetKey(KeyCode.S)?1:0)-(Input.GetKey(KeyCode.W)?1:0));
                 if(keys!=Vector2.zero){tracking=null;map.Pan(-keys.normalized*(920*Time.unscaledDeltaTime));}
             }
+            bool guarded=r.BossAlive;
             int previous=r.Freed;
             r.Tick(Time.deltaTime);
+            if(guarded&&!r.BossAlive&&!EmpireEnded)Notice("Boss defeated! Destroy the final capital");
             if(previous!=r.Freed&&!EmpireEnded)
             {
                 Notice("Castle secured!  +100 wood, food and gold");
@@ -83,23 +116,23 @@ namespace LastCaravan
             }
             if(EmpireEnded)
             {
+                RecordOutcome();
                 SaveEmpire();
             }
             for(int i=selection.Count-1;i>=0;i--)if(!selection[i].Active||selection[i].Sheltered)selection.RemoveAt(i);
             if(armyPanel&&selection.Count==0)ClearOrder();
             if((estate!=null&&!estate.Active)||(placing.HasValue&&Labor==null))ClearOrder();
-            if(tracking!=null&&tracking.Active)cameraAnchor=tracking.Pos;
+            if(tracking!=null&&tracking.Active)cameraAnchor=r.RenderPosition(tracking);
             map.ScrollEmpire(cameraAnchor,Time.unscaledDeltaTime);
             if(r.Time>=revealAt)
             {
                 revealAt=r.Time+.2f;
                 field.Reveal(r);
-                if(smoothed.Count>250)smoothed.Clear();
             }
         }
         void EmpireGUI(Event e,float fit,Vector2 origin)
         {
-            bool allowPan=!EmpireEnded&&!atlasOpen&&!buildingMenu;
+            bool allowPan=!levelPicker&&!EmpireEnded&&!atlasOpen&&!buildingMenu;
             if(allowPan&&e.type==EventType.ScrollWheel)
             {
                 map.Adjust(Exp(-e.delta.y*.065f));e.Use();
@@ -135,7 +168,11 @@ namespace LastCaravan
                         var a=Vector2.Min(boxStart,map.Unproject(pointer));
                         var b=Vector2.Max(boxStart,map.Unproject(pointer));
                         foreach(var u in EmpireRun.Units)
-                            if(!u.Sheltered&&!u.Enemy&&u.Kind!=Role.Beast&&u.Pos.x>=a.x&&u.Pos.y>=a.y&&u.Pos.x<=b.x&&u.Pos.y<=b.y)selection.Add(u);
+                        {
+                            if(u.Sheltered||u.Enemy||u.Kind==Role.Beast)continue;
+                            var feet=EmpireRun.RenderPosition(u);
+                            if(feet.x>=a.x&&feet.y>=a.y&&feet.x<=b.x&&feet.y<=b.y)selection.Add(u);
+                        }
                         if(selection.Count==0)Notice("Hold, then drag around friendly units");
                     }
                     else if(!panning&&!HoldReady&&e.button==0)EmpireTap(pointer);
@@ -177,7 +214,7 @@ namespace LastCaravan
             foreach(var u in selection)
             {
                 var offset=new Vector2(count%row-(row-1)*.5f,count/row-(row-1)*.5f)*54;
-                if(target!=null?r.Attack(u,target):r.Move(u,EmpireMap.Snap(p+offset)))count++;
+                if(target!=null?r.Attack(u,target):r.Move(u,r.Map.Snap(p+offset)))count++;
             }
             if(count>0)
             {
@@ -191,15 +228,21 @@ namespace LastCaravan
         void EmpireTap(Vector2 p)
         {
             var r=EmpireRun;
+            if(settings!=SettingsPage.Closed){SettingsTap(p);return;}
+            if(levelPicker){LevelTap(p);return;}
             if(EmpireEnded)
             {
-                if(Near(p,800,680,440,110)){assigned=false;StartEmpire();}
+                if(Near(p,600,680,374,104))PlayLevel(EndLevel);
+                else if(Near(p,1010,680,330,104))levelPicker=true;
+                else if(Near(down,800,556,570,88)&&Near(p,800,556,570,88))ShowChance();
                 return;
             }
             bool onHud=HudFrame.Contains(p);
             if(onHud&&p.x<117&&p.y<112){lastSoldier=null;atlasOpen=!atlasOpen;buildingMenu=false;return;}
             if(atlasOpen)
             {
+                if(Near(p,1346,78,310,87)){settings=SettingsPage.Main;return;}
+                if(Near(p,942,78,310,87)){levelPicker=true;return;}
                 if(Near(p,SoundX,SoundY,SoundWidth,108)){ToggleSound();return;}
                 if(overviewRect.Contains(p))
                 {
@@ -217,16 +260,17 @@ namespace LastCaravan
             }
             if(buildingMenu)
             {
-                for(int i=0;i<buildPlans.Length;i++)
+                for(int i=0;i<Empire.BuildPlans.Length;i++)
                 {
-                    Site kind=buildPlans[i];
-                    if(r.Age<Empire.Cost(kind).Age||!Near(p,PlanPos(i).x,PlanPos(i).y,310,205))continue;
+                    Site kind=Empire.BuildPlans[i];
+                    if(r.Age<Empire.Cost(kind).Age||!Near(p,PlanPos(i).x,PlanPos(i).y,PlanWidth,PlanHeight))continue;
                     if(!r.Afford(Empire.Cost(kind))){Notice("Check age and supplies");return;}
                     buildingMenu=false;placing=kind;messageUntil=0;return;
                 }
                 buildingMenu=false;return;
             }
             if(onHud&&p.y<HudTopEdge)return;
+            if(ShowBossBar&&Near(p,800,147,968,100))return;
             if(ShowSiegeOrder&&Near(p,1380,OrderBarY,310,OrderBarHeight)&&r.SiegeReady(selection))
             {
                 March(r.Rival.Pos,r.Rival);
@@ -256,7 +300,13 @@ namespace LastCaravan
             {
                 if(u.Sheltered)continue;
                 if((u.Enemy||u.Kind==Role.Beast)&&!field.Visible(u.Pos))continue;
-                float d=Vector2.Distance(p,ScreenPoint(u.Pos)+Vector2.down*22);
+                var feet=ScreenPoint(r.RenderPosition(u));
+                float d=Vector2.Distance(p,feet+Vector2.down*22);
+                if(u==r.Boss)
+                {
+                    float height=ActorHeight(u,true);
+                    d=Vector2.Distance(p,feet+Vector2.down*(height*.46f))*53/Max(53,height*.5f);
+                }
                 if(d<best){hit=u;best=d;}
             }
             if(hit!=null)
@@ -280,6 +330,11 @@ namespace LastCaravan
                 if(b.Enemy){March(b.Pos,b);return;}
                 if(Labor!=null&&b.HP<b.MaxHP&&r.Repair(Labor,b))
                 {ClearOrder();messageUntil=0;return;}
+                if(b.Kind==Site.Farm&&b.Complete&&Labor!=null)
+                {
+                    GatherResource(b.crop,true);
+                    return;
+                }
                 ClearOrder();estate=b;return;
             }
             if((selection.Count==0||Labor!=null)&&OrderWildlife(world))return;
@@ -289,23 +344,33 @@ namespace LastCaravan
                 Vector2 offset=world-n.Pos;
                 bool grove=n.Kind==Resource.Wood&&Abs(offset.x)<117&&offset.y> -179&&offset.y<52;
                 if(!grove&&(offset+Vector2.up*25).sqrMagnitude>85*85)continue;
-                int count=0;
-                foreach(var u in selection)if(u.Kind==Role.Worker&&r.Gather(u,n))count++;
-                if(count==0&&selection.Count==0)
-                {
-                    var worker=FreeWorker(n.Pos);
-                    if(worker!=null&&r.Gather(worker,n))count++;
-                }
-                if(count>0)
-                {
-                    assigned=true;ClearOrder();messageUntil=0;
-                }
-                else Notice("Choose a worker to gather here");
+                GatherResource(n);
                 return;
             }
             if(selection.Count>0)March(world);
             else if(estate!=null)ClearOrder();
             else {cameraAnchor=world;tracking=null;map.Follow();}
+        }
+
+        void GatherResource(Empire.Node n,bool farm=false)
+        {
+            if(n==null||n.Remaining<=0){Notice("No food ready to harvest");return;}
+            var r=EmpireRun;
+            int count=0;
+            foreach(var u in selection)if(u.Kind==Role.Worker&&r.Gather(u,n))count++;
+            if(count==0&&selection.Count==0)
+            {
+                var worker=FreeWorker(n.Pos);
+                if(worker!=null&&r.Gather(worker,n))count++;
+            }
+            if(count>0)
+            {
+                assigned=true;ClearOrder();messageUntil=0;
+                if(r.RegionalBonus(n))Notice(WorkPerks[r.Level]+"   •   10% faster here");
+                else if(farm)Notice(count==1?"Worker assigned to farm":count+" workers assigned to farm");
+            }
+            else if(farm&&selection.Count==0)Notice("No idle worker. Select a worker, then tap the farm");
+            else Notice("Choose a worker to gather here");
         }
     }
 }

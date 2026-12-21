@@ -58,7 +58,7 @@ namespace LastCaravan
             tex.SetPixels32(px);tex.Apply(false,true);
             return tex;
         }
-        void OnDestroy(){field?.Dispose();Destroy(glow);Destroy(dome);Destroy(forestTexture);}
+        void OnDestroy(){readyAd?.Destroy();showingAd?.Destroy();field?.Dispose();Destroy(glow);Destroy(dome);Destroy(forestTexture);}
         // Apply the rotation in the same design space as the sprite, before
         // the landscape fit transform. GUIUtility rotates in screen space.
         static void Rotate(float degrees,Vector2 pivot)

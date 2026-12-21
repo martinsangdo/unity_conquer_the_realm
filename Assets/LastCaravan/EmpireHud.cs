@@ -13,23 +13,24 @@ namespace LastCaravan
         const float OrderBarTop=OrderBarY-OrderBarHeight/2, ArmyActionsY=OrderBarTop-54;
         static readonly Rect overviewRect=new(50,175,1040,650);
         static readonly string[] siteNames={"Town Hall","House","Farm","Lumber mill","Gold mine","Barracks","Archery","Watchtower","Blacksmith","Castle","Academy","Market","Monument"};
-        static readonly string[] siteUse={"Trade + link towns","6 more people","Produce food","Boost timber","Boost gold","Train + upgrade","Archers","Defend","Weapons","Elites + heroes","Mages + healers","Exchange","Hold for 120s"};
+        static readonly string[] siteUse={"Trade + link towns","6 more people","Produce food","+4 wood per delivery","+4 gold per delivery","Train + upgrade","Archers","Defend","Weapons","Elites + heroes","Mages + healers","Exchange","Hold for 120s"};
         static readonly string[] ageNames={"","Village","Fortress","Kingdom"};
-        // IDs still index the original sprite atlas and serialized building types.
-        static readonly Site[] buildPlans={Site.Farm,Site.House,Site.Barracks,Site.Tower,
-            Site.Hall,Site.Castle,Site.Academy,Site.Monument};
-        static Vector2 PlanPos(int i)=>new(299+i%4*334,389+231*(i/4));
+        const float PlanWidth=296,PlanHeight=205;
+        static Vector2 PlanPos(int i)=>new(176+i%5*312,389+231*(i/5));
         bool trading;
         static string CostText(Empire.Price c)=>(c.Wood>0?c.Wood+"W  ":"")+(c.Food>0?c.Food+"F  ":"")+(c.Gold>0?c.Gold+"G":"");
         void TownIcon(int index,float x,float y,float w)
         {
-            var rect=sprites[index];
+            bool resource=index>=siteNames.Length;
+            var rect=resource?resourceIcons[index-siteNames.Length]:BuildingUV((Site)index);
             float h=w*Min(1.2f,rect.height/rect.width);
-            GUI.DrawTextureWithTexCoords(new Rect(x-w/2,y-h/2,w,h),town,rect);
+            GUI.DrawTextureWithTexCoords(new Rect(x-w/2,y-h/2,w,h),resource?town:field.Buildings,rect);
         }
         void EmpireHud()
         {
             var r=EmpireRun;
+            if(settings!=SettingsPage.Closed){DrawSettings();return;}
+            if(levelPicker){DrawLevels();return;}
             if(EmpireEnded)
             {
                 Box(map.View.center.x,map.View.center.y,map.View.width,map.View.height,new Color(.02f,.04f,.09f,.54f));
@@ -37,8 +38,15 @@ namespace LastCaravan
                 Text(r.Won?"Empire victorious!":"Your kingdom fell",800,253,69,gold);
                 Text(r.Result,800,348,42);
                 Text($"{r.ProsperousTowns} prosperous towns     •     {FloorToInt(r.Time/60):00}:{FloorToInt(r.Time%60):00}",800,450,37);
-                Text(r.Won?"Emerald Valley":"Train soldiers and defend the Town Hall",800,554,35,jade);
-                Button(r.Won?"Play again":"Retry",800,680,430,true);
+                if(ChanceAvailable)
+                {
+                    Text("Second Chance  •  +30 wood and +20 food",800,492,31,jade);
+                    Plate(800,556,570,88);
+                    Text("Watch ad & retry",800,556,40);
+                }
+                else Text(r.Won?LevelNames[r.Level]:"Train soldiers and defend the Town Hall",800,554,35,jade);
+                Button(!r.Won?"Free Retry":EndLevel==r.Level?"Play again":"Next level",600,680,374,true);
+                Button("Levels",1010,680,330,true);
                 return;
             }
             if(atlasOpen){EmpireAtlas();return;}
@@ -66,7 +74,7 @@ namespace LastCaravan
             for(int i=0;i<3;i++)
             {
                 float x=186+i*245;
-                TownIcon(13+i,x,48,49);
+                TownIcon(siteNames.Length+i,x,48,49);
                 Text(i==0?"Wood "+r.Wood:i==1?"Food "+r.Food:"Gold "+r.Gold,x+112,49,30,i==2?gold:cream);
             }
             Plate(1245,45,651,80,false,29);
@@ -82,6 +90,9 @@ namespace LastCaravan
             else if(placing.HasValue)cue="Tap open ground for "+siteNames[(int)placing.Value];
             else if(r.Capital.Flash>0)cue="Capital under attack!";
             else if(r.MonumentTime>0)cue="Defend the monument    "+CeilToInt(Empire.MonumentGoal-r.MonumentTime)+"s";
+            else if(r.WeatherActive&&field.Visible(r.WeatherCenter)&&
+                map.View.Overlaps(WeatherBounds(r)))
+                cue=Squalls[r.Level]+"  •  Both sides move 10% slower in ring  •  "+CeilToInt(r.WeatherLeft)+"s";
             else if(armyPanel)cue="Tap ground to move   •   Tap an enemy to attack";
             else if(estate!=null&&estate.Kind==Site.Castle&&estate.Complete)
                 cue="King: melee   •   Ranger: long range   •   One each";
@@ -94,52 +105,65 @@ namespace LastCaravan
             else if(selection.Count==0&&estate==null)
             {
                 if(r.Time<6&&!assigned)cue="Tap the Scout with the shield to explore";
-                else if(r.Time<12)cue="Tap deer or rabbits to hunt   •   Tap a pond to fish";
-                else if(!assigned&&r.Time<40)cue="Tap the forest to send a worker";
+                else if(r.Time<12)cue=HuntHints[r.Level];
+                else if(!r.Map.Legacy&&r.Time<18)cue=TerrainHints[r.Level]+"   •   "+WorkPerks[r.Level]+" 10% faster";
+                else if(!assigned&&r.Time<40)cue="Tap a group of trees to gather wood";
                 else if(assigned&&r.Time<30)cue="Tap a worker to build   •   Tap the hall to train";
                 else if(r.RaidIn<12)cue="Enemy raid gathering";
                 else if(r.Freed>0&&t<nextSiegeHintUntil)cue="Select Army, then tap Rival on the map";
             }
             if(cue==null&&selection.Count==0&&estate==null&&r.Time>=30&&r.Time<46)
                 cue="Drag to pan   •   Hold, then drag to select troops";
+            bool bossBar=ShowBossBar;
+            if(bossBar)
+            {
+                DrawBossBar();
+                if(r.BossCastRemaining>0&&t>=messageUntil&&r.Capital.Flash<=0&&!armyPanel)
+                    cue=BossTips[r.Level];
+            }
             if(cue!=null)
             {
                 bool control=selection.Count>0||estate!=null;
-                float y=control?133:842;
+                float y=control?(bossBar?231:133):842;
                 Box(800,y,armyPanel?900:720,54,navy,23);
                 Text(cue,800,y,30,gold);
             }
-            if(ShowSiegeOrder&&r.SiegeReady())
+            if(ShowSiegeOrder&&r.SiegeReady(out int guards))
             {
                 Plate(1380,OrderBarY,274,76,true,30);
-                Text("Attack Rival",1380,OrderBarY-16,31);
-                Text("2 stay home",1380,OrderBarY+16,24,cream);
+                Text(r.BossAlive?"Attack Boss":"Attack Rival",1380,OrderBarY-16,31);
+                Text(guards==2?"2 stay home":guards==1?"1 stays home":"No home guard",1380,OrderBarY+16,24,cream);
             }
             EmpireWarnings();
+        }
+        Rect WeatherBounds(Empire r)
+        {
+            float radius=Empire.WeatherRadius*Zoom;
+            return new Rect(ScreenPoint(r.WeatherCenter)-Vector2.one*radius,Vector2.one*(2*radius));
         }
         void Plans()
         {
             Box(map.View.center.x,(114+map.View.yMax)/2,map.View.width,map.View.yMax-114,new Color(.02f,.055f,.12f,.9f));
             Text("Choose a building",800,165,51,gold);
             Text(t<messageUntil?message:"W  Wood     F  Food     G  Gold     •     Tap outside a card to return",800,218,30);
-            for(int i=0;i<buildPlans.Length;i++)
+            for(int i=0;i<Empire.BuildPlans.Length;i++)
             {
-                Site kind=buildPlans[i];
+                Site kind=Empire.BuildPlans[i];
                 var price=Empire.Cost(kind);
                 if(EmpireRun.Age<price.Age)continue;
                 int id=(int)kind;
                 Vector2 p=PlanPos(i);
-                Plate(p.x,p.y,310,205,false,27);
-                TownIcon(id,p.x-94,p.y-35,93);
-                Text(siteNames[id],p.x+46,p.y-51,31);
-                Text(CostText(price),p.x+46,p.y-9,24,EmpireRun.Afford(price)?jade:Color.gray);
-                Text(siteUse[id],p.x,p.y+53,28,gold);
+                Plate(p.x,p.y,PlanWidth,PlanHeight,false,27);
+                TownIcon(id,p.x-97,p.y-35,80);
+                Text(siteNames[id],p.x+40,p.y-51,28);
+                Text(CostText(price),p.x+40,p.y-9,22,EmpireRun.Afford(price)?jade:Color.gray);
+                Text(siteUse[id],p.x,p.y+53,25,gold);
             }
             if(EmpireRun.Age<3)
                 Text(EmpireRun.Age==1?"Age 2 unlocks new Town Halls":"Age 3 unlocks Castles, Academies and Monuments",800,790,30,gold);
         }
 
-        enum Action { None,Build,Stop,Train,Blocked,Advance,Smith,OpenTrade,Trade,Idle }
+        enum Action { None,Build,Stop,Train,Blocked,Advance,Smith,OpenTrade,Trade,Idle,Harvest }
         readonly struct Option
         {
             public readonly string label,info;
@@ -171,6 +195,9 @@ namespace LastCaravan
             if(!estate.Complete)return default;
             switch(estate.Kind)
             {
+                case Site.Farm:
+                    if(slot==0)return new("Harvest","Use idle worker",Action.Harvest);
+                    break;
                 case Site.Hall:
                     if(trading)goto case Site.Market;
                     if(slot==0)return Train(Role.Worker);
@@ -215,6 +242,7 @@ namespace LastCaravan
                 case Action.OpenTrade:trading=true;messageUntil=0;return;
                 case Action.Trade:ok=r.Trade(opt.sell,opt.buy);if(ok)messageUntil=0;break;
                 case Action.Stop:foreach(var u in selection)r.Stop(u);tracking=null;ClearOrder();return;
+                case Action.Harvest:GatherResource(estate.crop,true);return;
                 case Action.Idle:
                     var worker=FreeWorker(r.Capital.Pos);
                     if(worker==null){Notice("All workers busy");return;}
@@ -241,12 +269,13 @@ namespace LastCaravan
                     !estate.Connected?"Supply cut":
                     estate.Training.HasValue&&estate.TrainProgress>=1?"Waiting for space":
                     estate.Training.HasValue?"Training "+estate.Training+" "+FloorToInt(100*estate.TrainProgress)+"%":
+                    estate.Kind==Site.Farm?(estate.crop?.Remaining??0)+" food available":
                     estate.Kind==Site.Hall?estate.Prosperous?"Prosperous":"Add house + farm nearby":siteUse[(int)estate.Kind]);
             }
             else if(selection.Count==1&&Labor!=null&&Labor.Source?.Kind==Resource.Gold)
                 label="Mining   •   "+Labor.Source.Remaining+" gold left";
             else if(selection.Count==1&&Labor!=null&&Labor.Task==Empire.Job.Gather&&Labor.Source!=null&&Labor.Source.Wildlife!=Empire.Catch.None)
-                label=Labor.Source.Wildlife==Empire.Catch.Fish?"Fishing   •   "+Labor.Source.Remaining+" food left":"Hunting   •   "+Labor.Source.Wildlife;
+                label=Labor.Source.Wildlife==Empire.Catch.Fish?"Fishing   •   "+Labor.Source.Remaining+" food left":"Hunting   •   "+PreyName(Labor.Source.Wildlife);
             else label=selection.Count==1?selection[0].Kind+"    •    "+selection[0].Task:selection.Count+" units selected";
             Box(802,OrderBarTop-36,632,51,navy,22);Text(label,802,OrderBarTop-37,28);
             for(int i=0;i<4;i++)
@@ -255,19 +284,42 @@ namespace LastCaravan
                 if(option.action==Action.None)continue;
                 float x=200+i*313;
                 bool blocked=option.action==Action.Blocked;
-                Plate(x,OrderBarY,256,76,i==0&&!blocked);
+                Plate(x,OrderBarY,256,76,!blocked);
                 Text(option.label,x,OrderBarY-16,30,blocked?Color.gray:cream);
                 Text(option.info,x,OrderBarY+16,24,blocked?gold:cream);
             }
         }
 
         Vector2 AtlasPoint(Vector2 p)=>overviewRect.position+Vector2.Scale(p,new Vector2(overviewRect.width/16000,overviewRect.height/10000));
+        void DrawSettings()
+        {
+            Box(800,450,map.View.width,map.View.height,new Color(.02f,.04f,.09f,.88f));
+            Plate(800,450,1100,480,false,45);
+            if(settings==SettingsPage.Main)
+            {
+                Text("Settings",800,290,56,gold);
+                Button("Reset Game & Levels",800,420,540);
+                Button("Back",800,568,360,true);
+                return;
+            }
+            bool failed=settings==SettingsPage.ResetFailed;
+            Text(failed?"Reset failed":"Reset game and levels?",800,300,52,gold);
+            Text(failed?"Could not erase your save. Your game is still paused.":
+                "This permanently erases your saved game.",800,395,36);
+            Text("All five levels will be available to start fresh.",800,452,34,cream);
+            Button("Cancel",570,568,360,true);
+            Button(failed?"Retry":"Erase Save",1030,568,360);
+        }
+
         void EmpireAtlas()
         {
             var r=EmpireRun;
 
             Plate(65,65,90,90);Text(">",65,64,50);
-            Text("Emerald Valley",292,56,35,gold);
+            Text(LevelNames[r.Level],292,56,35,gold);
+            Plate(942,78,310,87,true);
+            Text("Levels",942,78,39);
+            Plate(1346,78,310,87);Text("Settings",1346,78,39);
             Text("Paused",292,100,31,cream);
             Plate(SoundX,SoundY,SoundWidth,87,soundEnabled);
             Text(soundEnabled?"Sound On":"Sound Off",SoundX,SoundY,39);
@@ -279,7 +331,12 @@ namespace LastCaravan
                 if(b.Kind==Site.Hall)
                 {
                     if(!b.Connected||b.Prosperous)Box(p.x,p.y,57,57,b.Connected?jade:scarlet,28);
-                    TownIcon(0,p.x,p.y,51);
+                    if(b.Enemy&&b.Capital)
+                    {
+                        float h=55*FortressAspect;
+                        GUI.DrawTextureWithTexCoords(new Rect(p.x-27.5f,p.y-h/2,55,h),field.Fortresses,FortressUV);
+                    }
+                    else TownIcon(0,p.x,p.y,51);
                 }
                 else if(!b.Enemy&&b.Kind==Site.Castle)
                 {
@@ -299,7 +356,7 @@ namespace LastCaravan
             Line(a,top,3,cream);Line(top,btm,3,cream);Line(btm,bottom,3,cream);Line(bottom,a,3,cream);
             Text("Paths to victory",1346,188,43,gold);
             Text($"Liberated  {r.Freed}/{Empire.KingdomCount} kingdoms",1346,266,32);
-            Text("Select Army, then tap Rival",1346,307,27,jade);
+            Text(r.BossAlive?"Defeat "+BossNames[r.Level]+" first":"Select Army, then tap Rival",1346,307,27,jade);
             Text("Grow 5 connected towns",1346,375,32);
             Text("Hall + house + farm",1346,414,28,jade);
             Text("Defend a monument",1346,505,32);

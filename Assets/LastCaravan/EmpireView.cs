@@ -12,18 +12,12 @@ namespace LastCaravan
         EmpireBatch field;
         Texture2D town;
         float revealAt;
-        readonly List<Empire.Entity> visible=new(216);
-        readonly Dictionary<Empire.Unit,Vector2> smoothed=new(150);
+        readonly List<(Vector2 feet,Empire.Entity entity,Scenery tree,float size)> visible=new(216);
         static readonly Color32 shadowInk=new(35,27,12,155);
-        // Hand-trimmed UV bounds for the shared 4 x 4 illustrated atlas.
-        static readonly Rect[] sprites={
-            Cell(7,1,302,308),Cell(333,73,270,228),Cell(632,42,298,267),Cell(945,40,307,269),
-            Cell(0,332,307,279),Cell(323,321,293,290),Cell(632,366,301,244),Cell(994,311,215,302),
-            Cell(0,618,305,313),Cell(312,617,313,310),Cell(633,615,302,317),Cell(941,621,311,308),
-            Cell(8,935,290,316),Cell(315,944,310,308),Cell(628,982,307,250),Cell(942,988,310,254)
-        };
+        // Shared resource art stays consistent in the HUD, cargo and overview.
+        static readonly Rect[] resourceIcons={Cell(315,944,310,308),Cell(628,982,307,250),Cell(942,988,310,254)};
         static Rect Cell(float x,float y,float w,float h)=>new(x/1254,1-(y+h)/1254,w/1254,h/1254);
-        void StartEmpire(bool restore=false)
+        void StartEmpire(bool restore=false,int level=0)
         {
             if(field==null)
             {
@@ -32,17 +26,30 @@ namespace LastCaravan
                 hud=new Sheet("hud");
                 field=new EmpireBatch(town);
             }
-            EmpireRun=new Empire();
+            readyAd?.Destroy();
+            readyAd=null;
+            EmpireRun=new Empire(level);
+            levelPicker=false;
+            pendingLevel=-1;
+            assigned=false;
             healthPreview=null;tracking=null;markedTarget=null;markerUntil=0;
             SeedWoodland();
             t=messageUntil=nextSiegeHintUntil=0;revealAt=.15f;
-            atlasOpen=pressing=multi=buildingMenu=false;
-            ClearOrder();smoothed.Clear();
+            atlasOpen=pressing=multi=buildingMenu=panning=boxSelect=false;
+            ClearOrder();
             map.SetEmpire(EmpireRun.Capital.Pos,true);
             FitEmpire();
             cameraAnchor=EmpireRun.Capital.Pos;
             field.ClearFog();field.Reveal(EmpireRun);
-            if(restore)RestoreEmpire();
+            if(restore)
+            {
+                RestoreEmpire();
+                levelPicker=!atlasOpen;
+#if UNITY_EDITOR
+                if(Testing)levelPicker=false;
+#endif
+            }
+            field.SetTerrain(EmpireRun);
             EmpireRun.DeathVisible=field.Visible;
             if(studioSplash==null)BeginAudio();
         }
@@ -51,12 +58,15 @@ namespace LastCaravan
             Site.Hall=>206,Site.Monument=>213,Site.Castle=>235,Site.Tower=>104,Site.House=>127,_=>157};
         bool InView(Vector2 p)=>p.x>map.View.xMin-380&&p.y>map.View.yMin-340
             &&p.x<map.View.xMax+380&&p.y<map.View.yMax+400;
-        void Prop(int id,Vector2 p,float size,Color tint,bool orcAtlas=false)
+        void BuildingProp(Site kind,Vector2 p,float size,Color tint,bool enemy=false)
         {
-            Rect uv=orcAtlas?stronghold[id]:sprites[id];
-            float h=size*uv.height/uv.width;
+            Rect uv=enemy?stronghold[(int)kind]:BuildingUV(kind);
+            DrawProp(p,size,size*(enemy?uv.height/uv.width:Min(1.45f,uv.height/uv.width)),enemy?9:16,uv,tint);
+        }
+        void DrawProp(Vector2 p,float size,float h,int layer,Rect uv,Color tint)
+        {
             field.Quad(p.x,p.y,size*1.15f,size*.38f,4,EmpireBatch.Tile,shadowInk);
-            field.Quad(p.x,p.y-h*.4f,size,h,orcAtlas?9:1,uv,tint);
+            field.Quad(p.x,p.y-h*.4f,size,h,layer,uv,tint);
         }
         void Meter(float x,float y,float w,float ratio,Color tint)
         {
@@ -74,7 +84,10 @@ namespace LastCaravan
             Color tint=Color.white;
             if(!b.Complete)tint=new Color(.76f,.66f,.54f,.78f);
             if(b.Flash>0)tint=scarlet;
-            Prop((int)b.Kind,p,width*(.55f+.45f*b.Progress),tint,b.Enemy);
+            float size=width*(.55f+.45f*b.Progress);
+            if(b.Enemy&&b.Capital)
+                DrawProp(p,size,size*FortressAspect,14,FortressUV,tint);
+            else BuildingProp(b.Kind,p,size,tint,b.Enemy);
             BuildingLife(b,p,width);
             bool showProgress=!b.Complete||b.Training.HasValue;
             if(showProgress)
@@ -84,7 +97,7 @@ namespace LastCaravan
             if(!b.Enemy&&b.Complete&&!b.Connected)Halo(p,98,scarlet);
         }
 
-        float ActorHeight(Empire.Unit u,bool hero)=>Zoom*(u.Kind==Role.Beast?36:u.Kind==Role.Worker?42:hero?62:u.Kind==Role.Elite?55:48);
+        float ActorHeight(Empire.Unit u,bool hero)=>Zoom*(u==EmpireRun.Boss?106:u.Kind==Role.Beast?36:u.Kind==Role.Worker?42:hero?62:u.Kind==Role.Elite?55:48);
 
         void Actor(Empire.Unit u,Vector2 p)
         {
@@ -98,12 +111,14 @@ namespace LastCaravan
             if(selection.Contains(u))Halo(p,h*1.55f,selectionGreen);
             else if(u.Enemy)Halo(p,h*(hero?1.56f:1),scarlet);
             DrawBody(u,p,h,hero);
+            // Leave space for crests, crowns and tall caster hats.
+            float top=p.y-h*(u.Enemy||u.Kind==Role.Beast?1:1.24f);
             if(u.Task==Empire.Job.Idle&&worker&&!u.Enemy&&!assigned)
-                field.Quad(p.x,p.y-h-8,12,12,4,EmpireBatch.Tile,cream);
+                field.Quad(p.x,top-8,12,12,4,EmpireBatch.Tile,cream);
             if(worker&&u.Task==Empire.Job.Gather&&!u.Moving&&u.Source!=null&&u.Source.Wildlife!=Empire.Catch.None)
                 CatchEffect(u,p);
-            if(u.Load>0)field.Quad(p.x,p.y-h-14,32,30,1,sprites[13+(int)u.Cargo],Color.white);
-            if(u.HP<u.MaxHP||u.Enemy)Meter(p.x,p.y-h-9,47,u.HP/u.MaxHP,u.Enemy?scarlet:jade);
+            if(u.Load>0)field.Quad(p.x,top-14-(u.HP<u.MaxHP?20:0),32,30,1,resourceIcons[(int)u.Cargo],Color.white);
+            if(u!=EmpireRun.Boss&&(u.HP<u.MaxHP||u.Enemy))Meter(p.x,top-9,47,u.HP/u.MaxHP,u.Enemy?scarlet:jade);
         }
 
         // Use the same terrain shader and sprite batch for the strategic view.
@@ -122,7 +137,7 @@ namespace LastCaravan
                     size=32;
                     field.Quad(p.x,p.y,35,35,4,EmpireBatch.Tile,ink);
                 }
-                field.Quad(p.x,p.y,size,size,1,sprites[13+(int)n.Kind],Color.white);
+                field.Quad(p.x,p.y,size,size,1,resourceIcons[(int)n.Kind],Color.white);
             }
             field.Quad(570,500,1040,650,7,new Rect(0,1,1,-1),Color.white);
         }
@@ -143,12 +158,14 @@ namespace LastCaravan
         void OnPostRender()
         {
             if(studioSplash!=null||EmpireRun==null||empireScale<=0)return;
+            field.SetWeather(EmpireRun);
             var viewport=map.View;
             if(atlasOpen&&!EmpireEnded){DrawOverview();field.Flush(viewport);return;}
             var r=EmpireRun;
             var org=map.Origin;
             float w=viewport.width/Zoom,h=viewport.height/Zoom;
             field.Quad(map.View.center.x,map.View.center.y,map.View.width,map.View.height,0,new Rect(org.x,org.y+h,w,-h),Color.white);
+            visible.Clear();
             DrawWoodland();
             foreach(var b in r.Buildings)
             {
@@ -166,15 +183,24 @@ namespace LastCaravan
                 else if(n.Kind==Empire.Resource.Gold)
                 {
                     Halo(p,144*Zoom,new Color32(255,217,58,220));
-                    Prop(15,p,128*Zoom,Color.white);
+                    SceneryProp(Scenery.Ore,p,128);
                 }
-                else Prop(13+(int)n.Kind,p,112*Zoom,Color.white);
+                else if(n.Fruit&&n.farm==null)SceneryProp(Scenery.Fruit,p,110);
+                else
+                {
+                    var icon=resourceIcons[(int)n.Kind];
+                    DrawProp(p,112*Zoom,112*Zoom*icon.height/icon.width,1,icon,Color.white);
+                }
             }
-            visible.Clear();
+            DrawBossWarning();
             foreach(var b in r.Buildings)
-                if(InView(ScreenPoint(b.Pos))&&(!b.Enemy||field.Visible(b.Pos)))visible.Add(b);
+                if(InView(ScreenPoint(b.Pos))&&(!b.Enemy||field.Visible(b.Pos)))visible.Add((ScreenPoint(b.Pos),b,default,0));
             foreach(var u in r.Units)
-                if(!u.Sheltered&&InView(ScreenPoint(u.Pos))&&(!u.Enemy||field.Visible(u.Pos)))visible.Add(u);
+            {
+                if(u.Sheltered||(u.Enemy&&!field.Visible(u.Pos)))continue;
+                var feet=ScreenPoint(r.RenderPosition(u));
+                if(InView(feet))visible.Add((feet,u,default,0));
+            }
             foreach(var death in r.Deaths)
             {
                 var u=death.Unit;
@@ -183,18 +209,16 @@ namespace LastCaravan
                 bool hero=Empire.Hero(u.Kind)||u==r.Warlord;
                 DrawBody(u,p,ActorHeight(u,hero),hero,death.Life);
             }
-            visible.Sort((a,b)=>a.Pos.y.CompareTo(b.Pos.y));
-            foreach(var item in visible)
+            // Screen Y increases toward the viewer. Draw trees first at equal depth.
+            visible.Sort((a,b)=>{
+                int depth=a.feet.y.CompareTo(b.feet.y);
+                return depth!=0?depth:(a.entity!=null).CompareTo(b.entity!=null);
+            });
+            foreach(var (feet,entity,tree,size) in visible)
             {
-                if(item is Empire.Unit u)
-                {
-                    Vector2 pos=u.Pos;
-                    if(smoothed.TryGetValue(u,out var last)&&(pos-last).sqrMagnitude<14400)
-                        pos=Vector2.Lerp(last,pos,1-Exp(-Time.unscaledDeltaTime*23));
-                    smoothed[u]=pos;
-                    Actor(u,ScreenPoint(pos));
-                }
-                else Structure((Empire.Building)item,ScreenPoint(item.Pos));
+                if(entity is Empire.Unit unit)Actor(unit,feet);
+                else if(entity is Empire.Building building)Structure(building,feet);
+                else SceneryProp(tree,feet,size);
             }
             foreach(var fx in r.Effects)
             {
@@ -206,7 +230,7 @@ namespace LastCaravan
             if(placing.HasValue&&(!HudFrame.Contains(pointer)||(pointer.y>=HudTopEdge&&pointer.y<OrderBarTop)))
             {
                 var world=map.Unproject(pointer);
-                Prop((int)placing.Value,pointer,SizeOf(placing.Value)*Zoom,field.Visible(world)&&r.CanPlace(placing.Value,world)?
+                BuildingProp(placing.Value,pointer,SizeOf(placing.Value)*Zoom,field.Visible(world)&&r.CanPlace(placing.Value,world)?
                     new Color(.62f,1,.6f,.74f):new Color(1,.3f,.16f,.75f));
             }
             field.Flush(viewport);

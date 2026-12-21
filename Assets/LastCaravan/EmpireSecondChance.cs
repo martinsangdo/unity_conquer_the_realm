@@ -1,0 +1,176 @@
+using System;
+using System.Threading;
+using GoogleMobileAds.Api;
+using UnityEngine;
+
+namespace LastCaravan
+{
+    public sealed partial class Empire
+    {
+        internal void GrantSecondChance()
+        {
+            own.wood+=30;
+            own.food+=20;
+        }
+    }
+
+    public partial class CaravanGame
+    {
+        const string ChanceKey=SaveKey+"secondChance.";
+#if UNITY_IOS && !UNITY_EDITOR
+        const string RewardUnit="ca-app-pub-3940256099942544/1712485313";
+#else
+        const string AndroidTestUnit="ca-app-pub-3940256099942544/5224354917";
+#if UNITY_ANDROID && !UNITY_EDITOR
+        static string RewardUnit=>Debug.isDebugBuild?AndroidTestUnit:"ca-app-pub-8762959223087619/4507494590";
+#else
+        const string RewardUnit=AndroidTestUnit;
+#endif
+#endif
+        RewardedAd readyAd,showingAd;
+        bool returningPlayer,initializingAds,adsInitialized,loadingAd,earnedBonus;
+        int sessionRewards;
+        double expiresAt,showDeadline;
+        static string LossKey(int level)=>ChanceKey+"loss."+level;
+
+        void BeginChanceSession()
+        {
+#if UNITY_ANDROID || UNITY_IOS || UNITY_EDITOR
+            returningPlayer=PlayerPrefs.HasKey(ChanceKey+"played");
+            if(returningPlayer)return;
+            PlayerPrefs.SetInt(ChanceKey+"played",1);
+            PlayerPrefs.Save();
+#endif
+        }
+
+        void ResetDefeats()
+        {
+#if UNITY_EDITOR
+            if(Testing)return;
+#endif
+            for(int i=0;i<LevelNames.Length;i++)PlayerPrefs.DeleteKey(LossKey(i));
+            PlayerPrefs.Save();
+        }
+
+        static int Today=> (int)(DateTimeOffset.UtcNow.ToUnixTimeSeconds()/86400);
+        static int DailyRewards=>PlayerPrefs.GetInt(ChanceKey+"day")==Today?
+            PlayerPrefs.GetInt(ChanceKey+"count"):0;
+
+        bool CanRequestChance()
+        {
+            if(!returningPlayer||sessionRewards>=2||DailyRewards>=4)return false;
+            long.TryParse(PlayerPrefs.GetString(ChanceKey+"last","0"),out long last);
+            return DateTimeOffset.UtcNow.ToUnixTimeSeconds()-last>=900;
+        }
+
+        // Called once on the simulation tick that ends a run, never on repaint or save.
+        void RecordOutcome()
+        {
+#if UNITY_EDITOR
+            if(Testing)return;
+#endif
+            string key=LossKey(EmpireRun.Level);
+            int losses=EmpireRun.Won?0:Math.Min(2,PlayerPrefs.GetInt(key)+1);
+            PlayerPrefs.SetInt(key,losses);
+            PlayerPrefs.Save();
+            if(losses==2&&CanRequestChance())RequestChance();
+        }
+
+        bool ChanceAvailable=>EmpireRun.Lost&&readyAd!=null&&
+            Time.realtimeSinceStartupAsDouble<expiresAt&&readyAd.CanShowAd();
+
+        void RequestChance()
+        {
+            if(initializingAds||loadingAd||ChanceAvailable)return;
+            readyAd?.Destroy();
+            readyAd=null;
+            var main=SynchronizationContext.Current;
+            try
+            {
+                if(!adsInitialized)
+                {
+                    initializingAds=true;
+                    MobileAds.Initialize(status=>main.Post(_=>{
+                        if(!this)return;
+                        initializingAds=false;
+                        adsInitialized=status!=null;
+                        if(adsInitialized&&EmpireRun.Lost&&PlayerPrefs.GetInt(LossKey(EmpireRun.Level))>=2)
+                            RequestChance();
+                    },null));
+                    return;
+                }
+                loadingAd=true;
+                var run=EmpireRun;
+                RewardedAd.Load(RewardUnit,new AdRequest(),(ad,error)=>main.Post(_=>{
+                    loadingAd=false;
+                    if(!this||error!=null||ad==null||run!=EmpireRun)
+                    {
+                        ad?.Destroy();
+                        return;
+                    }
+                    readyAd=ad;
+                    expiresAt=Time.realtimeSinceStartupAsDouble+3300;
+                },null));
+            }
+            catch(Exception e)
+            {
+                initializingAds=loadingAd=false;
+                Debug.LogWarning("Second Chance unavailable: "+e.Message);
+            }
+        }
+
+        void ShowChance()
+        {
+            if(!ChanceAvailable||!CanRequestChance())return;
+            var main=SynchronizationContext.Current;
+            var ad=showingAd=readyAd;
+            readyAd=null;
+            earnedBonus=false;
+            showDeadline=Time.realtimeSinceStartupAsDouble+120;
+            sounds?.Stop();
+#if UNITY_EDITOR
+            // The SDK placeholder uses uGUI, while the game itself uses IMGUI.
+            if(UnityEngine.EventSystems.EventSystem.current==null)
+            {
+                var events=new GameObject("AdMob editor input",typeof(UnityEngine.EventSystems.EventSystem),
+                    typeof(UnityEngine.EventSystems.StandaloneInputModule));
+                events.transform.SetParent(transform);
+            }
+#endif
+            ad.OnAdFullScreenContentClosed+=()=>main.Post(_=>{
+                if(!this||ad!=showingAd)return;
+                // Allow a late reward callback to reach the main thread after dismissal.
+                if(earnedBonus)FinishChance(ad,true);
+                else showDeadline=Time.realtimeSinceStartupAsDouble+1;
+            },null);
+            ad.OnAdFullScreenContentFailed+=error=>main.Post(_=>FinishChance(ad,false),null);
+            try
+            {
+                ad.Show(reward=>main.Post(_=>{
+                    if(this&&showingAd==ad)earnedBonus=true;
+                },null));
+            }
+            catch(Exception e)
+            {
+                Debug.LogWarning("Second Chance failed: "+e.Message);
+                FinishChance(ad,false);
+            }
+        }
+
+        void FinishChance(RewardedAd ad,bool closed)
+        {
+            if(!this||showingAd!=ad)return;
+            showingAd=null;
+            ad.Destroy();
+            if(!closed||!earnedBonus||!EmpireRun.Lost)return;
+            sessionRewards++;
+            PlayerPrefs.SetInt(ChanceKey+"count",DailyRewards+1);
+            PlayerPrefs.SetInt(ChanceKey+"day",Today);
+            PlayerPrefs.SetString(ChanceKey+"last",DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString());
+            PlayerPrefs.Save();
+            StartEmpire(false,EmpireRun.Level);
+            EmpireRun.GrantSecondChance();
+            SaveEmpire();
+        }
+    }
+}

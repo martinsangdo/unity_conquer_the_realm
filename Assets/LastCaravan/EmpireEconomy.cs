@@ -95,15 +95,18 @@ namespace LastCaravan
             Buildings.Add(b);
             return b;
         }
-        // Retain old site IDs and functions for buildings already present in saved games.
-        public static bool Buildable(Site kind)=>kind is Site.Hall or Site.House or Site.Farm or Site.Barracks
-            or Site.Tower or Site.Castle or Site.Academy or Site.Monument;
+        // Menu order is independent of the saved site IDs and atlas indices.
+        internal static readonly Site[] BuildPlans={
+            Site.Farm,Site.House,Site.Mill,Site.Mine,Site.Barracks,
+            Site.Tower,Site.Hall,Site.Castle,Site.Academy,Site.Monument
+        };
+        public static bool Buildable(Site kind)=>System.Array.IndexOf(BuildPlans,kind)>=0;
         public bool CanPlace(Site kind,Vector2 point)=>PlacementError(kind,point).Length==0;
         public string PlacementError(Site kind,Vector2 point)
         {
             if(!Buildable(kind))return "Building no longer available";
-            if(ended||!EmpireMap.Walkable(point)||point.x>EmpireMap.West&&point.x<EmpireMap.East)return "Choose open ground off the bridge";
             float radius=Radius(kind);
+            if(ended||!Map.CanBuild(point,radius))return "Choose open ground away from crossings";
             foreach(var b in Buildings)
             {
                 if(!b.Active)continue;
@@ -257,6 +260,20 @@ namespace LastCaravan
             return false;
         }
 
+        public bool RegionalBonus(Node n)
+        {
+            if(n==null||Map.Legacy)return false;
+            return Level switch
+            {
+                0=>n.Kind==Resource.Wood,
+                1=>n.Fruit&&n.farm==null,
+                2=>n.Wildlife==Catch.Fish,
+                3=>n.Wildlife==Catch.Deer||n.Wildlife==Catch.Rabbit,
+                4=>n.Kind==Resource.Gold,
+                _=>false
+            };
+        }
+
         public bool Gather(Unit u,Node n)
         {
             if(!Worker(u)||n==null||n.Remaining<=0||!Nodes.Contains(n))return Fail("Select a worker and available resource");
@@ -338,7 +355,7 @@ namespace LastCaravan
                     return;
                 }
                 if(wild)u.Facing=Sign(n.Location(Time).x-u.Pos.x);
-                u.work+=Fixed;
+                u.work+=!u.Enemy&&RegionalBonus(n)?Fixed*1.1f:Fixed;
                 if(wild)u.Attack=Repeat(u.work,.85f)<.34f?.2f:0;
                 if(u.work<(fish?3:n.Wildlife==Catch.Deer?2.5f:wild?1.3f:2))return;
                 u.work=0;
@@ -351,22 +368,20 @@ namespace LastCaravan
                 u.Task=Job.Deliver;
                 u.reroute=0;
             }
-            var drop=u.Target as Building;
-            if(drop==null||!drop.Active||!drop.Connected)
+            // Supply links can change while a worker is carrying resources.
+            Building drop=null;
+            float best=float.MaxValue;
+            foreach(var b in Buildings)
             {
-                float best=float.MaxValue;
-                drop=null;
-                foreach(var b in Buildings)
-                {
-                    if(b.Enemy!=u.Enemy||!b.Active||!b.Connected)continue;
-                    if(b.Kind!=Site.Hall && !(b.Kind==Site.Mill&&u.Cargo==Resource.Wood) &&
-                       !(b.Kind==Site.Mine&&u.Cargo==Resource.Gold))continue;
-                    float d=Dist(u.Pos,b.Pos);
-                    if(d<best){best=d;drop=b;}
-                }
-                u.Target=drop;
-                if(drop==null)return;
+                if(b.Enemy!=u.Enemy||!b.Active||!b.Connected)continue;
+                if(b.Kind!=Site.Hall && !(b.Kind==Site.Mill&&u.Cargo==Resource.Wood) &&
+                   !(b.Kind==Site.Mine&&u.Cargo==Resource.Gold))continue;
+                float d=(u.Pos-b.Pos).sqrMagnitude;
+                if(d<best){best=d;drop=b;}
             }
+            if(u.Target!=drop)u.reroute=0;
+            u.Target=drop;
+            if(drop==null)return;
             if(Dist(u.Pos,drop.Pos)>Radius(drop.Kind)+26){Walk(u,drop.Pos);return;}
             Credit(Side(u.Enemy),u.Cargo,u.Load+(drop.Kind==Site.Hall?0:4));
             u.Load=0;

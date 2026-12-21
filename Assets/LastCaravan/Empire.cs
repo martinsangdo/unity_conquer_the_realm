@@ -26,6 +26,9 @@ namespace LastCaravan
             public bool Moving;
             public bool FemaleWorker {get;internal set;}
             public float Facing=1, Attack, Gait;
+            // Render history is local to the last simulated step, never saved.
+            internal Vector2? previousPos;
+            internal float previousGait;
             public Vector2 Destination;
             public Entity Target;
             public Node Source;
@@ -154,18 +157,24 @@ namespace LastCaravan
         internal float FrameTime=>accumulated;
         const float Fixed=.05f;
 
-        public Empire()
+        public readonly int Level;
+        public readonly EmpireMap Map;
+        public Empire(int level=0,bool legacy=false)
         {
+            Map=new EmpireMap(level,legacy);
+            Level=level;
             Capital=Base(EmpireMap.Home,false);
             Rival=Base(EmpireMap.Rival,true);
             Scout=Soldier(Role.Scout,Capital.Pos+new Vector2(0,210),false);
             StartSettlement(Capital);
             StartSettlement(Rival);
+            if(Level!=0)Soldier(SpecialRole,Rival.Pos+new Vector2(-215,-100),true);
 
             for(int i=0;i<30;i++)
             {
-                Vector2 p=EmpireMap.Snap(new Vector2(900+i%6*2730+(i*197)%650,730+i/6*1940+(i*251)%580));
+                Vector2 p=Map.Snap(new Vector2(900+i%6*2730+(i*197+level*293)%650,730+i/6*1940+(i*251+level*157)%580));
                 if(Dist(p,Capital.Pos)<1100 || Dist(p,Rival.Pos)<1100)p+=Vector2.right*1250;
+                p=Map.Inland(p,490);
                 for(int j=0;j<3;j++)
                 {
                     float a=i+j*2.1f;
@@ -173,28 +182,31 @@ namespace LastCaravan
                 }
                 Soldier(Role.Beast,p,false);
             }
-            // Keep 39,000 gold outside the capitals. Both approaches to each bridge
-            // have a rich seam, with nine smaller deposits between the old clusters.
-            foreach(int y in new[]{2050,5000,7950})
+            // Keep 39,000 gold outside the capitals. Distribute three pairs of
+            // rich seams over the crossings, regardless of the number of barriers.
+            for(int lane=0;lane<3;lane++)
             {
-                Deposit(Resource.Gold,new Vector2(7340,y-370),1800);
-                Deposit(Resource.Gold,new Vector2(8660,y+370),1800);
+                var band=Map.Bands[lane%Map.Bands.Length];
+                float y=band.Lanes[lane],x=band.HalfWidth+460;
+                Deposit(Resource.Gold,Map.Local(new Vector2(band.Center-x,y-370)),1800);
+                Deposit(Resource.Gold,Map.Local(new Vector2(band.Center+x,y+370)),1800);
             }
             for(int row=0;row<3;row++)
             {
                 int y=1790+row*3000;
-                Deposit(Resource.Gold,new Vector2(3100,y),800);
-                Deposit(Resource.Gold,new Vector2(row==1?9150:6850,y),800);
-                Deposit(Resource.Gold,new Vector2(12900,y),800);
+                Deposit(Resource.Gold,Map.Inland(new Vector2(3100,y),180),800);
+                Deposit(Resource.Gold,Map.Inland(new Vector2(row==1?9150:6850,y),180),800);
+                Deposit(Resource.Gold,Map.Inland(new Vector2(12900,y),180),800);
             }
             // Scatter smaller harvestable groves between the rich deposits.
             // Leave the starting regions clear for the first two settlements.
-            var roll=new System.Random(713);
+            var roll=new System.Random(713+level*103);
+            int standSpacing=level switch {1=>920,2=>490,3=>750,4=>830,_=>620};
             for(int cy=0;cy<10;cy++)
             for(int cx=0;cx<16;cx++)
             {
                 var p=new Vector2(cx*1000+roll.Next(180,820),cy*1000+roll.Next(150,850));
-                if(!EmpireMap.Walkable(p)||Dist(p,Capital.Pos)<2400||Dist(p,Rival.Pos)<2100)continue;
+                if(!Map.CanBuild(p,130)||Dist(p,Capital.Pos)<2400||Dist(p,Rival.Pos)<2100)continue;
                 bool space=true;
                 foreach(var n in Nodes)if(Dist(p,n.Pos)<350){space=false;break;}
                 if(space)Deposit(Resource.Wood,p,650);
@@ -202,7 +214,7 @@ namespace LastCaravan
             // Smaller stands between settlements. Keep the main road and bridge decks open.
             int firstStand=Nodes.Count;
             for(int y=300;y<9900;y+=580)
-            for(int x=260;x<15900;x+=620)
+            for(int x=260;x<15900;x+=standSpacing)
             {
                 var p=new Vector2(x+roll.Next(-140,141),y+roll.Next(-150,151));
                 TryStand(p);
@@ -238,8 +250,7 @@ namespace LastCaravan
         }
         void TryStand(Vector2 p)
         {
-            if(!EmpireMap.Walkable(p)||Abs(p.x-8000)<420||
-                Abs(p.x-8000)<1270&&Abs(p.y-EmpireMap.Bridge(p.y))<300)return;
+            if(!Map.ClearOfCrossings(p,220,1070,300))return;
             float road=7900-5800*Clamp01((p.x-2800)/10100)+Sin(p.x*.0013f)*178;
             if(Abs(p.y-road)<210||Dist(p,Capital.Pos)<950||Dist(p,Rival.Pos)<1100)return;
             foreach(var n in Nodes)if((p-n.Pos).sqrMagnitude<320*320)return;
@@ -248,7 +259,7 @@ namespace LastCaravan
         static float Dist(Vector2 a,Vector2 b)=>Vector2.Distance(a,b);
         Node Deposit(Resource kind,Vector2 p,int amount)
         {
-            var n=new Node{Kind=kind,Pos=EmpireMap.Snap(p),Remaining=amount};
+            var n=new Node{Kind=kind,Pos=Map.Snap(p),Remaining=amount};
             Nodes.Add(n);
             return n;
         }
@@ -261,7 +272,8 @@ namespace LastCaravan
         {
             float hp=role switch {Role.Scout=>110,Role.Ranger=>280,Role.King=>680,Role.Worker=>80,Role.Archer=>95,Role.Elite=>320,
                 Role.Knight=>190,Role.Beast=>65,_=>100};
-            p=EmpireMap.Snap(p);
+            if(enemy&&Level==3&&role==Role.Elite)hp=480;
+            p=Map.Snap(p);
             var u=new Unit{Kind=role,Pos=p,home=p,Destination=p,HP=hp,MaxHP=hp,Enemy=enemy};
             if(role==Role.Worker&&!enemy)
             {
@@ -269,7 +281,7 @@ namespace LastCaravan
                 nextFemaleWorker=!nextFemaleWorker;
             }
             Units.Add(u);
-            if(enemy&&role==Role.Knight&&Warlord==null)Warlord=u;
+            if(enemy&&role==Role.Knight&&Freed<KingdomCount-1&&Warlord==null)Warlord=u;
             if(role!=Role.Beast)Side(enemy).population++;
             return u;
         }
@@ -297,7 +309,7 @@ namespace LastCaravan
         }
         public bool Move(Unit u,Vector2 point)
         {
-            if(!Mine(u)||!EmpireMap.Walkable(point))return Fail("Choose open ground");
+            if(!Mine(u)||!Map.Walkable(point))return Fail("Choose open ground");
             Order(u,Job.Move);
             u.Destination=point;
             return true;
@@ -310,7 +322,7 @@ namespace LastCaravan
             foreach(var b in Buildings)
             {
                 if(b.Enemy||!b.Active||!b.Complete||b.Kind==Site.Farm||b.Kind==Site.Monument)continue;
-                var step=EmpireMap.Step(u.Pos,b.Pos);
+                var step=Map.Step(u.Pos,b.Pos);
                 float route=Dist(u.Pos,step)+Dist(step,b.Pos);
                 if(route>=distance)continue;
                 best=b;
@@ -366,7 +378,7 @@ namespace LastCaravan
                 if(threat!=null)
                 {
                     var away=u.Pos-threat.Pos;
-                    Walk(u,EmpireMap.Snap(u.Pos+(away==Vector2.zero?Vector2.right:away.normalized)*300));
+                    Walk(u,Map.Snap(u.Pos+(away==Vector2.zero?Vector2.right:away.normalized)*300));
                 }
             }
             else if(Dist(u.Pos,u.refuge.Pos)>Radius(u.refuge.Kind))Walk(u,u.refuge.Pos);
@@ -379,16 +391,36 @@ namespace LastCaravan
             return true;
         }
 
+        // A short squall visits one crossing at a time. Its phase is derived
+        // from simulation time, so pausing or reloading never resets it.
+        public const float WeatherRadius=530;
+        public float WeatherLeft=>Map.Legacy||Time<75?0:Max(0,9-Repeat(Time-75,75));
+        public bool WeatherActive=>WeatherLeft>0;
+        public Vector2 WeatherCenter
+        {
+            get
+            {
+                int cycle=Max(0,FloorToInt((Time-75)/75));
+                var b=Map.Bands[cycle%Map.Bands.Length];
+                int lane=(1+cycle%Map.Bands.Length+cycle/Map.Bands.Length)%3;
+                return Map.Local(new Vector2(b.Center,b.Lanes[lane]));
+            }
+        }
+
         void Walk(Unit u,Vector2 goal)
         {
             if(u.reroute<=Time || Dist(u.Pos,u.waypoint)<1)
             {
-                u.waypoint=EmpireMap.Step(u.Pos,goal);
+                u.waypoint=Map.Step(u.Pos,goal);
                 u.reroute=Time+.28f;
             }
             if(Abs(u.waypoint.x-u.Pos.x)>2)u.Facing=Sign(u.waypoint.x-u.Pos.x);
             float speed=u.Kind==Role.Scout?235:u.Kind==Role.Worker?(u.Fleeing?215:164):u.Kind==Role.Elite?180:142;
+            if(IsSpecial(u))speed=Level switch {1=>295,3=>110,_=>speed};
+            if(WeatherActive&&(u.Pos-WeatherCenter).sqrMagnitude<WeatherRadius*WeatherRadius)speed*=.9f;
             var p=Vector2.MoveTowards(u.Pos,u.waypoint,speed*Fixed);
+            // Formation separation may have pushed a soldier off its cached approach.
+            if(!Map.Legacy&&!Map.Walkable(p)){u.reroute=0;return;}
             u.Moving=p!=u.Pos;
             if(u.Moving)
             {
@@ -397,6 +429,24 @@ namespace LastCaravan
             }
             u.Pos=p;
         }
+        float RenderFraction=>ended?1:Clamp01(accumulated/Fixed);
+
+        public Vector2 RenderPosition(Unit u)
+        {
+            if(!u.previousPos.HasValue)return u.Pos;
+            var from=u.previousPos.Value;
+            // Snap scripted relocations instead of sliding across the map.
+            return (u.Pos-from).sqrMagnitude<14400?Vector2.Lerp(from,u.Pos,RenderFraction):u.Pos;
+        }
+
+        public float RenderGait(Unit u)
+        {
+            if(!u.previousPos.HasValue)return u.Gait;
+            float step=u.Gait-u.previousGait;
+            if(step<0)step+=4;
+            return Repeat(u.previousGait+step*RenderFraction,4);
+        }
+
         public void Tick(float dt)
         {
             accumulated+=dt;
@@ -429,9 +479,12 @@ namespace LastCaravan
                 foreach(var u in Units)
                 {
                     if(!u.Active)continue;
+                    u.previousPos=u.Pos;
+                    u.previousGait=u.Gait;
                     u.Flash=Max(0,u.Flash-Fixed);
                     u.Attack=Max(0,u.Attack-Fixed);
                     u.Moving=false;
+                    if(u==Boss){GuardCapital();continue;}
                     if(!u.Enemy&&u.Kind==Role.Worker&&u.Task!=Job.Attack&&SeekSafety(u))continue;
                     if(u.Task==Job.Move)
                     {
@@ -451,6 +504,7 @@ namespace LastCaravan
                     if(u.Kind!=Role.Beast)Side(u.Enemy).population--;
                     Units.RemoveAt(i);
                 }
+                if(BossAlive&&!Rival.Active)Rival.HP=1;
                 for(int i=Buildings.Count-1;i>=0;i--)
                 {
                     var b=Buildings[i];

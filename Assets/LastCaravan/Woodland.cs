@@ -6,12 +6,9 @@ namespace LastCaravan
 {
     public partial class CaravanGame
     {
-        static readonly Rect[] wildlife={
-            Cell(42,6,270,306),Cell(337,95,266,217),Cell(630,24,310,281),Cell(990,12,255,225),
-            Cell(37,329,243,279),Cell(333,414,262,192),Cell(640,342,295,248),Cell(986,325,244,230),
-            Cell(10,684,294,191),Cell(321,744,298,135),Cell(639,626,283,301),Cell(940,689,310,225),
-            Cell(2,944,309,286),Cell(318,939,306,306),Cell(637,967,301,248),Cell(941,952,309,264)
-        };
+        // Each atlas has a row per level, in the same order as the level picker.
+        enum Scenery { TreeA, TreeB, Fruit, Shrub, Rock, Ore, Pond, GroundCover }
+
         enum Habitat { Pond, Deer, Rabbit, Rocks, Flowers }
         readonly List<(Vector2 pos,Habitat kind,int seed)> clearings=new(700);
 
@@ -24,7 +21,7 @@ namespace LastCaravan
             clearings.Add((home+new Vector2(-349,-169),Habitat.Pond,2));
             clearings.Add((home+new Vector2(-425,154),Habitat.Deer,7));
             clearings.Add((home+new Vector2(291,13),Habitat.Rabbit,4));
-            var random=new System.Random(8421);
+            var random=new System.Random(8421+EmpireRun.Level*157);
             // Try the edge of each wood first, then fill the larger gaps between groves.
             foreach(var n in EmpireRun.Nodes)
             {
@@ -108,8 +105,8 @@ namespace LastCaravan
             if(!EmpireRun.Gather(worker,best)){Notice(EmpireRun.Error);return true;}
             assigned=true;
             ClearOrder();
-            Notice(best.Wildlife==Empire.Catch.Fish?"Fishing   •   "+best.Remaining+" food left":
-                "Hunting "+best.Wildlife+"   •   "+best.Remaining+" food");
+            Notice((best.Wildlife==Empire.Catch.Fish?"Fishing   •   "+best.Remaining+" food left":
+                "Hunting "+PreyName(best.Wildlife)+"   •   "+best.Remaining+" food")+(EmpireRun.RegionalBonus(best)?"   •   +10% speed":""));
             return true;
         }
 
@@ -138,10 +135,12 @@ namespace LastCaravan
         bool AddClearing(Vector2 p,Habitat kind,int seed)
         {
             float road=7900-5800*Clamp01((p.x-2800)/10100)+Sin(p.x*.0013f)*178;
-            if(p.x<170||p.x>15830||p.y<150||p.y>9850||Abs(p.x-8000)<410||
-               Abs(p.y-road)<200||Abs(p.x-8000)<1240&&Abs(p.y-EmpireMap.Bridge(p.y))<290)return false;
+            if(p.x<170||p.x>15830||p.y<150||p.y>9850||Abs(p.y-road)<200||
+               !EmpireRun.Map.ClearOfCrossings(p,210,1040,290))return false;
             foreach(var n in EmpireRun.Nodes)if((n.Pos-p).sqrMagnitude<195*195)return false;
             foreach(var b in EmpireRun.Buildings)if((b.Pos-p).sqrMagnitude<300*300)return false;
+            if(EmpireRun.Level==2&&kind==Habitat.Rocks)kind=Habitat.Pond;
+            if((EmpireRun.Level==1||EmpireRun.Level==4)&&kind==Habitat.Pond&&seed%3!=0)kind=Habitat.Rocks;
             foreach(var other in clearings)
             {
                 float spacing=kind==Habitat.Pond&&other.kind==Habitat.Pond?1050:214;
@@ -151,11 +150,47 @@ namespace LastCaravan
             return true;
         }
 
-        void Nature(int id,Vector2 p,float width,float height,bool flip=false)
+        const float SceneryAspect=1402f/1122;
+        static Rect LandscapeCell(float x,float y,float w,float h)=>new(x/1122,1-(y+h)/1402,w/1122,h/1402);
+        // Pixel bounds avoid sampling neighbouring poses across the irregular gutters.
+        static readonly Rect[] sceneryUV={
+            // Emerald Valley
+            LandscapeCell(0,0,291,278),LandscapeCell(295,0,263,278),LandscapeCell(562,39,277,235),LandscapeCell(845,39,277,239),
+            LandscapeCell(3,24,274,235),LandscapeCell(287,23,265,233),LandscapeCell(558,53,303,205),LandscapeCell(868,34,254,230),
+            // Amber Dunes
+            LandscapeCell(2,281,275,260),LandscapeCell(282,287,280,253),LandscapeCell(566,313,267,231),LandscapeCell(846,343,276,193),
+            LandscapeCell(0,291,278,245),LandscapeCell(282,296,268,240),LandscapeCell(554,296,305,247),LandscapeCell(866,307,256,229),
+            // Mistfen
+            LandscapeCell(0,548,277,258),LandscapeCell(278,547,284,258),LandscapeCell(565,568,278,238),LandscapeCell(850,575,268,237),
+            LandscapeCell(0,565,278,250),LandscapeCell(283,571,267,245),LandscapeCell(555,590,305,223),LandscapeCell(866,568,256,249),
+            // Frost Pass
+            LandscapeCell(10,808,269,282),LandscapeCell(284,835,267,255),LandscapeCell(555,854,289,235),LandscapeCell(847,891,275,196),
+            LandscapeCell(0,842,273,247),LandscapeCell(278,838,273,252),LandscapeCell(554,860,309,220),LandscapeCell(871,886,245,192),
+            // Ember Reach
+            LandscapeCell(0,1095,291,298),LandscapeCell(295,1097,264,292),LandscapeCell(560,1121,282,267),LandscapeCell(846,1140,276,248),
+            LandscapeCell(2,1113,272,251),LandscapeCell(277,1113,272,252),LandscapeCell(552,1101,309,259),LandscapeCell(872,1125,245,237)
+        };
+        Rect SceneryUV(Scenery kind)=>sceneryUV[EmpireRun.Level*8+(int)kind];
+        static int SceneryLayer(Scenery kind)=>(int)kind<(int)Scenery.Rock?15:11;
+
+        // Wood, gold and fruit stay anchored at the existing gathering points.
+        void SceneryProp(Scenery kind,Vector2 screen,float size)
+        {
+            var uv=SceneryUV(kind);
+            float width=size*Zoom;
+            float height=width*Clamp(uv.height/uv.width*SceneryAspect,.52f,1.2f);
+            DrawProp(screen,width,height,SceneryLayer(kind),uv,Color.white);
+        }
+
+        void Nature(Scenery kind,Vector2 p,float width,float height,bool flip=false)
         {
             var q=ScreenPoint(p);
-            field.Quad(q.x,q.y,width*Zoom,height*Zoom,11,wildlife[id],Color.white,flip);
+            field.Quad(q.x,q.y,width*Zoom,height*Zoom,SceneryLayer(kind),SceneryUV(kind),Color.white,flip);
         }
+
+        static readonly Color32[] coverShadows={
+            new(53,112,34,76),new(149,78,20,74),new(17,65,66,96),new(61,115,158,71),new(27,18,31,102)
+        };
 
         // Only visit the grid under the camera. Stable cell hashes keep scenery fixed when panning.
         void UnderGrowth()
@@ -166,34 +201,47 @@ namespace LastCaravan
             for(int y=Max(0,FloorToInt(origin.y/132)-1);y<endY;y++)
             for(int x=Max(0,FloorToInt(origin.x/146)-1);x<endX;x++)
             {
-                uint seed=unchecked((uint)(x*73856093 ^ y*19349663)*2654435761u);
+                uint seed=unchecked((uint)(x*73856093 ^ y*19349663 ^ EmpireRun.Level*83492791)*2654435761u);
                 var p=new Vector2(x*146+22+(seed>>9)%105,y*132+16+(seed>>17)%98);
-                float bank=Abs(p.x-8000);
+                var terrain=EmpireRun.Map;
+                if(!terrain.Legacy&&!terrain.ClearOfCrossings(p,65,300,160))
+                {
+                    // Cluster outcrops on the canyon and mountain walls. Keep
+                    // both the walkable passes and the road entrances clear.
+                    if((EmpireRun.Level==1||EmpireRun.Level==3)&&!terrain.Walkable(p)&&seed%4!=0)
+                    {
+                        float size=90+(seed>>5)%86;
+                        Nature(Scenery.Rock,p,size,size*.76f,seed%2==0);
+                    }
+                    continue;
+                }
+                float bank=terrain.Legacy?Abs(p.x-8000):float.MaxValue;
                 if(bank<218||p.x>15985||p.y>9985)continue;
                 if(bank<360)
                 {
-                    if(Abs(p.y-EmpireMap.Bridge(p.y))<164)continue;
+                    if(Abs(p.y-EmpireRun.Map.Bridge(p.y))<164)continue;
                     p.x=8000+Sign(p.x-8000)*(217+seed%32);
-                    Nature(10,p,38,40);
-                    Nature(14,p+new Vector2(Sign(p.x-8000)*40,12),56,35);
-                    Nature(10,p+new Vector2(6,22),24,30,true);
+                    Nature(Scenery.GroundCover,p,38,40);
+                    Nature(Scenery.Rock,p+new Vector2(Sign(p.x-8000)*40,12),56,35);
+                    Nature(Scenery.GroundCover,p+new Vector2(6,22),24,30,true);
                     continue;
                 }
                 float road=7900-5800*Clamp01((p.x-2800)/10100)+Sin(p.x*.0013f)*178;
-                if(Abs(p.y-road)<86||bank<1130&&Abs(p.y-EmpireMap.Bridge(p.y))<90)continue;
+                if(Abs(p.y-road)<86||bank<1130&&Abs(p.y-EmpireRun.Map.Bridge(p.y))<90)continue;
                 int variant=(int)((seed>>24)%9);
+                if(variant>=4)continue;
                 var q=ScreenPoint(p);
-                field.Quad(q.x,q.y,129*Zoom,65*Zoom,4,EmpireBatch.Tile,new Color32(53,112,34,76));
+                field.Quad(q.x,q.y,129*Zoom,65*Zoom,4,EmpireBatch.Tile,coverShadows[EmpireRun.Level]);
                 if(variant<2)
                 {
-                    Prop(15,q,46*Zoom,Color.white,true);
-                    Nature(11,p+new Vector2(31,8),23,15);
+                    SceneryProp(Scenery.Shrub,q,46);
+                    Nature(Scenery.GroundCover,p+new Vector2(31,8),23,15);
                 }
-                else if(variant==2)Nature(14,p,40,27);
+                else if(variant==2)Nature(Scenery.Rock,p,54,42,seed%2==0);
                 else
                 {
-                    Nature(11,p,variant==3?30:16,variant==3?20:11);
-                    Nature(11,p+new Vector2(-20,10),11,8);
+                    Nature(Scenery.GroundCover,p,36,26);
+                    Nature(Scenery.GroundCover,p+new Vector2(-20,10),17,13,true);
                 }
             }
         }
@@ -214,30 +262,33 @@ namespace LastCaravan
                 if(kind==Habitat.Pond)
                 {
                     float size=catches[p].pondWidth;
-                    Nature(12+seed%2,p,size,size*.68f,seed%3==0);
-                    Nature(10,p+new Vector2(-side*size*.39f,-size*.18f),38,44);
-                    Nature(11,p+new Vector2(side*size*.38f,size*.21f),44,31);
+                    Nature(Scenery.Pond,p,size,size*.68f,seed%3==0);
+                    Nature(Scenery.GroundCover,p+new Vector2(-side*size*.39f,-size*.18f),38,44);
+                    Nature(Scenery.GroundCover,p+new Vector2(side*size*.38f,size*.21f),44,31);
                     if(!field.Visible(p)||catches[p].Remaining<=0)continue;
                     float a=phase*.69f;
-                    var duck=p+new Vector2(Sin(a)*size*.16f,Cos(a)*size*.052f-4);
-                    var wake=ScreenPoint(duck+Vector2.up*7);
+                    var swimmer=p+new Vector2(Sin(a)*size*.16f,Cos(a)*size*.052f-4);
+                    var wake=ScreenPoint(swimmer+Vector2.up*7);
                     float ripple=Repeat(phase,1.6f);
                     field.Quad(wake.x,wake.y,(26+ripple*13)*Zoom,(7+ripple*4)*Zoom,6,
                         EmpireBatch.Tile,new Color(1,1,1,.55f-.32f*ripple));
-                    Motion(DuckSwim,(int)(Repeat(phase,3.2f)*2.5f),ScreenPoint(duck+Vector2.up*9),36*Zoom,Cos(a)<0,Color.white);
+                    if(EmpireRun.Level==0)
+                        Motion(DuckSwim,(int)(Repeat(phase,3.2f)*2.5f),ScreenPoint(swimmer+Vector2.up*9),36*Zoom,Cos(a)<0,Color.white);
+                    else
+                        AnimalSprite(Animal.Fish,(int)(phase*5)%4,wake,29*Zoom,Cos(a)<0,new Color(1,1,1,.86f));
                 }
                 else if(kind==Habitat.Rocks||kind==Habitat.Flowers)
                 {
                     float w=kind==Habitat.Flowers?38+seed%24:58+seed%39;
-                    Nature(kind==Habitat.Flowers?11:14+seed%2,p,w,w*.76f,side<0);
-                    Nature(11,p+new Vector2(w*side*.64f,w*.28f),30,21);
-                    Nature(15,p+new Vector2(-side*65,33),40,32,true);
-                    if(seed%3!=0)Prop(15,ScreenPoint(p+new Vector2(37,-36)),58*Zoom,Color.white,true);
+                    Nature(kind==Habitat.Flowers?Scenery.Shrub:Scenery.Rock,p,w,w*.76f,side<0);
+                    Nature(Scenery.GroundCover,p+new Vector2(w*side*.64f,w*.28f),30,21);
+                    Nature(Scenery.Rock,p+new Vector2(-side*65,33),40,32,true);
+                    if(seed%3!=0)SceneryProp(Scenery.Shrub,ScreenPoint(p+new Vector2(37,-36)),58);
                 }
                 else
                 {
-                    if(!occupied)Nature(11,p+new Vector2(-79,14),42,29);
-                    if(!occupied)Nature(15,p+new Vector2(78*side,-46),54,42,side<0);
+                    if(!occupied)Nature(Scenery.GroundCover,p+new Vector2(-79,14),42,29);
+                    if(!occupied)Nature(Scenery.Rock,p+new Vector2(78*side,-46),54,42,side<0);
                     bool deer=kind==Habitat.Deer;
                     Grazer(p,phase,deer,1);
                     if(seed%3==1&&catches.ContainsKey(p+new Vector2(-29,39)))
@@ -264,7 +315,13 @@ namespace LastCaravan
             float size=(deer?62:33)*scale*Zoom;
             var q=ScreenPoint(p);
             field.Quad(q.x,q.y,size*.86f,12*Zoom,4,EmpireBatch.Tile,shadowInk);
-            Motion(clip,Min(frame,7),q-Vector2.up*(hop*Zoom),size,cycle>=5,Color.white);
+            var feet=q-Vector2.up*(hop*Zoom);
+            if(EmpireRun.Level==0)Motion(clip,Min(frame,7),feet,size,cycle>=5,Color.white);
+            else
+            {
+                int pose=running?2+(frame/2)%2:Min(frame/4,1);
+                AnimalSprite(deer?Animal.Large:Animal.Small,pose,feet,size,cycle>=5,Color.white);
+            }
         }
     }
 }
