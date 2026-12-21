@@ -22,7 +22,7 @@ namespace LastCaravan
             if(field==null)
             {
                 map=new CaravanMap();
-                town=Resources.Load<Texture2D>("Convoy/empire");
+                town=EmpireTexture.Load("Convoy/empire");
                 hud=new Sheet("hud");
                 field=new EmpireBatch(town);
             }
@@ -155,6 +155,20 @@ namespace LastCaravan
             map.ResizeEmpire(new Rect(-empireOrigin/empireScale,new Vector2(Screen.width,Screen.height)/empireScale));
         }
 
+        void TownBoundary(Vector2 center)
+        {
+            float radius=Empire.TownRadius*Zoom;
+            if(!map.View.Overlaps(new Rect(center.x-radius,center.y-radius,2*radius,2*radius)))return;
+            var prev=center+Vector2.right*radius;
+            for(int i=1;i<=128;i++)
+            {
+                float angle=i*(2*PI/128);
+                var next=center+new Vector2(Cos(angle),Sin(angle))*radius;
+                field.Stroke(prev,next,4,jade);
+                prev=next;
+            }
+        }
+
         void OnPostRender()
         {
             if(studioSplash!=null||EmpireRun==null||empireScale<=0)return;
@@ -227,11 +241,20 @@ namespace LastCaravan
             }
             field.Quad(map.View.center.x,map.View.center.y,map.View.width,map.View.height,7,new Rect(org.x/16000,(org.y+h)/10000,w/16000,-h/10000),Color.white);
             DrawOrderMarker();
+            if(placing.HasValue&&Empire.NeedsTown(placing.Value))
+                foreach(var hall in r.Buildings)
+                    if(hall.Kind==Site.Hall&&!hall.Enemy&&hall.Active&&hall.Complete)
+                        TownBoundary(ScreenPoint(hall.Pos));
             if(placing.HasValue&&(!HudFrame.Contains(pointer)||(pointer.y>=HudTopEdge&&pointer.y<OrderBarTop)))
             {
                 var world=map.Unproject(pointer);
-                BuildingProp(placing.Value,pointer,SizeOf(placing.Value)*Zoom,field.Visible(world)&&r.CanPlace(placing.Value,world)?
-                    new Color(.62f,1,.6f,.74f):new Color(1,.3f,.16f,.75f));
+                var kind=placing.Value;
+                if(kind==Site.Hall)TownBoundary(pointer);
+                bool valid=field.Visible(world)&&r.CanPlace(kind,world);
+                Color tint=!valid?new Color(1,.3f,.16f,.75f):
+                    Empire.NeedsTown(kind)&&r.NearestTown(world)==null?
+                    new Color(1,.67f,.13f,.8f):new Color(.62f,1,.6f,.74f);
+                BuildingProp(kind,pointer,SizeOf(kind)*Zoom,tint);
             }
             field.Flush(viewport);
         }

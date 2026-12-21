@@ -19,7 +19,7 @@ namespace LastCaravan
         readonly Texture2D[] armies=new Texture2D[5];
         public Texture2D Army(int level)
         {
-            if(!armies[level])armies[level]=Resources.Load<Texture2D>("Convoy/army"+level);
+            if(!armies[level])armies[level]=EmpireTexture.Load("Convoy/army"+level);
             return armies[level];
         }
         public Texture2D Buildings {get;private set;}
@@ -28,15 +28,15 @@ namespace LastCaravan
         public void SetTerrain(Empire run)
         {
             mat.SetTexture("_Raiders",Army(run.Level));
-            var walk=Resources.Load<Texture2D>("Convoy/walk"+run.Level);
+            var walk=EmpireTexture.Load("Convoy/walk"+run.Level);
             HasWalkAtlas=walk!=null;
             mat.SetTexture("_Walk",walk);
-            var attack=Resources.Load<Texture2D>("Convoy/attack"+run.Level);
+            var attack=EmpireTexture.Load("Convoy/attack"+run.Level);
             HasAttackAtlas=attack!=null;
             mat.SetTexture("_Attack",attack);
-            Buildings=Resources.Load<Texture2D>("Convoy/town"+run.Level);
+            Buildings=EmpireTexture.Load("Convoy/town"+run.Level);
             mat.SetTexture("_Buildings",Buildings);
-            mat.SetTexture("_Animals",run.Level==0?null:Resources.Load<Texture2D>("Convoy/animals"+run.Level));
+            mat.SetTexture("_Animals",run.Level==0?null:EmpireTexture.Load("Convoy/animals"+run.Level));
             var terrain=run.Map;
             var bands=new Vector4[3];
             var passages=new Vector4[3];
@@ -60,14 +60,14 @@ namespace LastCaravan
             mesh.MarkDynamic();
             mat=new Material(Resources.Load<Shader>("EmpireField"));
             mat.SetTexture("_Town",atlas);
-            Fortresses=Resources.Load<Texture2D>("Convoy/fortresses");
+            Fortresses=EmpireTexture.Load("Convoy/fortresses");
             mat.SetTexture("_Fortresses",Fortresses);
-            mat.SetTexture("_Motion",Resources.Load<Texture2D>("Convoy/motion"));
-            mat.SetTexture("_Regalia",Resources.Load<Texture2D>("Convoy/regalia"));
-            mat.SetTexture("_Bosses",Resources.Load<Texture2D>("Convoy/bosses"));
-            mat.SetTexture("_Stronghold",Resources.Load<Texture2D>("Convoy/stronghold"));
-            mat.SetTexture("_Scenery",Resources.Load<Texture2D>("Convoy/scenery"));
-            mat.SetTexture("_Flora",Resources.Load<Texture2D>("Convoy/flora"));
+            mat.SetTexture("_Motion",EmpireTexture.Load("Convoy/motion"));
+            mat.SetTexture("_Regalia",EmpireTexture.Load("Convoy/regalia"));
+            mat.SetTexture("_Bosses",EmpireTexture.Load("Convoy/bosses"));
+            mat.SetTexture("_Stronghold",EmpireTexture.Load("Convoy/stronghold"));
+            mat.SetTexture("_Scenery",EmpireTexture.Load("Convoy/scenery"));
+            mat.SetTexture("_Flora",EmpireTexture.Load("Convoy/flora"));
             turf=new Texture2D(256,256,TextureFormat.RGB24,true);
             var px=new Color32[256*256];
             uint seed=671;

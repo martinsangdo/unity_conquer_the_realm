@@ -13,7 +13,7 @@ namespace LastCaravan
         const float OrderBarTop=OrderBarY-OrderBarHeight/2, ArmyActionsY=OrderBarTop-54;
         static readonly Rect overviewRect=new(50,175,1040,650);
         static readonly string[] siteNames={"Town Hall","House","Farm","Lumber mill","Gold mine","Barracks","Archery","Watchtower","Blacksmith","Castle","Academy","Market","Monument"};
-        static readonly string[] siteUse={"Trade + link towns","6 more people","Produce food","+4 wood per delivery","+4 gold per delivery","Train + upgrade","Archers","Defend","Weapons","Elites + heroes","Mages + healers","Exchange","Hold for 120s"};
+        static readonly string[] siteUse={"Trade + expand town","6 more people","Produce food","+4 wood per delivery","+4 gold per delivery","Train + upgrade","Archers","Defend","Weapons","Elites + heroes","Mages + healers","Exchange","Hold for 120s"};
         static readonly string[] ageNames={"","Village","Fortress","Kingdom"};
         const float PlanWidth=296,PlanHeight=205;
         static Vector2 PlanPos(int i)=>new(176+i%5*312,389+231*(i/5));
@@ -259,6 +259,8 @@ namespace LastCaravan
             {
                 var p=map.Unproject(pointer);
                 string issue=!field.Visible(p)?"Send a scout to reveal this area":EmpireRun.PlacementError(placing.Value,p);
+                if(issue.Length==0&&Empire.NeedsTown(placing.Value)&&EmpireRun.NearestTown(p)==null)
+                    issue="Outside town range    •    Build a Town Hall nearby";
                 Text(issue.Length==0?"Choose a location    •    Drag to pan":issue,663,OrderBarY,34);
                 return;
             }
@@ -266,7 +268,7 @@ namespace LastCaravan
             if(estate!=null)
             {
                 label=trading?"Town Hall   •   Trade":siteNames[(int)estate.Kind]+"   •   "+(!estate.Complete?"Building "+FloorToInt(estate.Progress*100)+"%":
-                    !estate.Connected?"Supply cut":
+                    !estate.Connected?"Needs nearby Town Hall":
                     estate.Training.HasValue&&estate.TrainProgress>=1?"Waiting for space":
                     estate.Training.HasValue?"Training "+estate.Training+" "+FloorToInt(100*estate.TrainProgress)+"%":
                     estate.Kind==Site.Farm?(estate.crop?.Remaining??0)+" food available":
@@ -327,10 +329,9 @@ namespace LastCaravan
             {
                 if(b.Enemy&&!b.Capital&&!field.Visible(b.Pos))continue;
                 var p=AtlasPoint(b.Pos);
-                if(b.Parent!=null&&b.Kind==Site.Hall)Line(p,AtlasPoint(b.Parent.Pos),5,gold);
                 if(b.Kind==Site.Hall)
                 {
-                    if(!b.Connected||b.Prosperous)Box(p.x,p.y,57,57,b.Connected?jade:scarlet,28);
+                    if(b.Prosperous)Box(p.x,p.y,57,57,jade,28);
                     if(b.Enemy&&b.Capital)
                     {
                         float h=55*FortressAspect;
@@ -357,11 +358,11 @@ namespace LastCaravan
             Text("Paths to victory",1346,188,43,gold);
             Text($"Liberated  {r.Freed}/{Empire.KingdomCount} kingdoms",1346,266,32);
             Text(r.BossAlive?"Defeat "+BossNames[r.Level]+" first":"Select Army, then tap Rival",1346,307,27,jade);
-            Text("Grow 5 connected towns",1346,375,32);
-            Text("Hall + house + farm",1346,414,28,jade);
+            Text("Grow 5 prosperous towns",1346,375,32);
+            Text("Town radius 1,650",1346,414,28,jade);
             Text("Defend a monument",1346,505,32);
             Text("Hold for 120 seconds",1346,545,28,jade);
-            Text("Halls   1,000 to 3,400 apart",1346,628,27);
+            Text("Halls at least 1,000 apart",1346,628,27);
             Text("House + farm within 750",1346,665,27);
             Button("Go home",1360,767,350,true);
             Text(selection.Count>0&&Labor==null?"Tap map to march or tap Rival to attack":"Tap map to explore   •   Tap > to resume",570,862,32);

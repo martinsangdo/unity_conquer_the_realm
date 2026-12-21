@@ -214,6 +214,7 @@ namespace LastCaravan
                 b.Occupants=r.ReadInt32();
                 b.reload=r.ReadSingle();
                 b.crop=Link(Nodes,r.ReadInt32());
+                NormalizeFarmHealth(b);
             }
             foreach(var n in Nodes)
             {
@@ -251,6 +252,7 @@ namespace LastCaravan
                     BossAim=Point();
                 }
             }
+            Supply(); // Rebuild town membership for saves made with supply routes.
         }
     }
 }

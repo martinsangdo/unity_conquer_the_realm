@@ -57,7 +57,7 @@ namespace LastCaravan
         {
             var stock=Side(enemy);
             if(ended || stock.upgrades>=3)return Fail("Maximum upgrade reached");
-            if(!Has(Site.Barracks,enemy)&&!Has(Site.Smith,enemy))return Fail("Requires connected barracks");
+            if(!Has(Site.Barracks,enemy)&&!Has(Site.Smith,enemy))return Fail("Build barracks near a Town Hall");
             if(!Pay(stock,AttackCost(stock)))return false;
             stock.upgrades++;
             return true;
@@ -72,7 +72,7 @@ namespace LastCaravan
         bool Trade(Resource sell,Resource buy,bool enemy)
         {
             var stock=Side(enemy);
-            if(ended || sell==buy || (!Has(Site.Hall,enemy)&&!Has(Site.Market,enemy)))return Fail("Requires connected town hall and distinct goods");
+            if(ended || sell==buy || (!Has(Site.Hall,enemy)&&!Has(Site.Market,enemy)))return Fail("Requires a Town Hall and distinct goods");
             int amount=sell==Resource.Wood?stock.wood:sell==Resource.Food?stock.food:stock.gold;
             if(amount<50)return Fail("Need 50 to trade");
             Credit(stock,sell,-50);
@@ -127,6 +127,12 @@ namespace LastCaravan
             Order(u,Job.Build,b);
             return b;
         }
+        // Fractional construction ticks can leave 599.99927 HP and steal the first harvest tap.
+        static void NormalizeFarmHealth(Building b)
+        {
+            if(b.Kind==Site.Farm&&b.Complete&&b.HP<b.MaxHP&&b.MaxHP-b.HP<.001f)
+                b.HP=b.MaxHP;
+        }
         public bool Repair(Unit u,Building b)
         {
             if(!Worker(u)||b==null||!b.Active||b.Enemy||b.HP>=b.MaxHP)return Fail("Choose a damaged or unfinished building");
@@ -147,7 +153,7 @@ namespace LastCaravan
 
         public bool Train(Building b,Role kind)
         {
-            if(ended||b==null||b.Enemy||!b.Active||!b.Complete||!b.Connected)return Fail("Requires connected building");
+            if(ended||b==null||b.Enemy||!b.Active||!b.Complete||!b.Connected)return Fail("Requires a completed building in town");
             if(b.Training.HasValue)return Fail("Already training");
             bool valid=b.Kind switch
             {
@@ -187,6 +193,23 @@ namespace LastCaravan
             b.TrainProgress=0;
         }
 
+        public const float TownRadius=1650;
+        public static bool NeedsTown(Site kind)=>
+            kind!=Site.Hall&&kind!=Site.Tower&&kind!=Site.Mine&&kind!=Site.Mill;
+
+        public Building NearestTown(Vector2 pos,bool enemy=false)
+        {
+            Building nearest=null;
+            float best=TownRadius;
+            foreach(var hall in Buildings)
+            {
+                if(hall.Kind!=Site.Hall||!hall.Active||!hall.Complete||hall.Enemy!=enemy)continue;
+                float d=Dist(pos,hall.Pos);
+                if(d<best){best=d;nearest=hall;}
+            }
+            return nearest;
+        }
+
         void Supply()
         {
             Towns=ProsperousTowns=0;
@@ -194,41 +217,14 @@ namespace LastCaravan
             foreach(var b in Buildings)
             {
                 b.Parent=null;
-                b.Connected=b.Capital&&b.Active;
+                b.Connected=false;
                 b.Prosperous=false;
             }
-            // Flood outward from each capital. A blocked link can use another town.
-            bool changed;
-            do
-            {
-                changed=false;
-                foreach(var hall in Buildings)
-                {
-                    if(!hall.Active || hall.Kind!=Site.Hall || hall.Connected || !hall.Complete)continue;
-                    foreach(var parent in Buildings)
-                    {
-                        if(!parent.Connected||parent.Kind!=Site.Hall||parent.Enemy!=hall.Enemy)continue;
-                        if(Dist(hall.Pos,parent.Pos)>3400 || Blocked(hall,parent))continue;
-                        hall.Parent=parent;
-                        hall.Connected=changed=true;
-                        break;
-                    }
-                }
-            }while(changed);
             foreach(var b in Buildings)
             {
                 if(!b.Complete||!b.Active)continue;
-                if(b.Kind!=Site.Hall)
-                {
-                    float best=1650;
-                    foreach(var hall in Buildings)
-                    {
-                        if(hall.Kind!=Site.Hall||!hall.Connected||hall.Enemy!=b.Enemy)continue;
-                        float d=Dist(b.Pos,hall.Pos);
-                        if(d<best){best=d;b.Parent=hall;}
-                    }
-                    b.Connected=b.Parent!=null;
-                }
+                if(NeedsTown(b.Kind))b.Parent=NearestTown(b.Pos,b.Enemy);
+                b.Connected=!NeedsTown(b.Kind)||b.Parent!=null;
                 if(!b.Connected)continue;
                 Stock stock=Side(b.Enemy);
                 stock.limit=Min(PopulationCap,stock.limit+(b.Kind==Site.Hall?10:b.Kind==Site.House?6:0));
@@ -237,7 +233,6 @@ namespace LastCaravan
             {
                 if(hall.Enemy||hall.Kind!=Site.Hall||!hall.Complete||!hall.Active)continue;
                 Towns++;
-                if(!hall.Connected)continue;
                 bool house=false,farm=false;
                 foreach(var b in Buildings)
                 {
@@ -248,18 +243,6 @@ namespace LastCaravan
                 if(house&&farm){hall.Prosperous=true;ProsperousTowns++;}
             }
         }
-        bool Blocked(Building a,Building b)
-        {
-            Vector2 line=b.Pos-a.Pos;
-            foreach(var u in Units)
-            {
-                if(!u.Active || u.Enemy==a.Enemy || u.Kind==Role.Beast || u.Kind==Role.Worker)continue;
-                float t=Clamp01(Vector2.Dot(u.Pos-a.Pos,line)/line.sqrMagnitude);
-                if(Dist(u.Pos,a.Pos+t*line)<170)return true;
-            }
-            return false;
-        }
-
         public bool RegionalBonus(Node n)
         {
             if(n==null||Map.Legacy)return false;
@@ -317,6 +300,7 @@ namespace LastCaravan
                         if(!b.Enemy)Sound?.Invoke(Cue.Built,b.Pos);
                         if(b.Kind==Site.Farm)
                         {
+                            NormalizeFarmHealth(b);
                             b.crop=Deposit(Resource.Food,b.Pos+Vector2.up*135,400);
                             b.crop.farm=b;
                         }
@@ -340,7 +324,9 @@ namespace LastCaravan
                 bool fish=n.Wildlife==Catch.Fish;
                 if(wild&&!Available(n)){Order(u,Job.Idle);return;}
                 Vector2 target=n.Location(Time);
-                float reach=wild?66:55;
+                bool mining=n.Kind==Resource.Gold;
+                // Leave one walking step (8.2 units) outside the 72-unit ore halo.
+                float reach=mining?81:wild?66:55;
                 if(fish)
                 {
                     var bank=(u.Pos-target).normalized;
@@ -354,7 +340,7 @@ namespace LastCaravan
                     Walk(u,target);
                     return;
                 }
-                if(wild)u.Facing=Sign(n.Location(Time).x-u.Pos.x);
+                if(wild||mining)u.Facing=Sign(n.Location(Time).x-u.Pos.x);
                 u.work+=!u.Enemy&&RegionalBonus(n)?Fixed*1.1f:Fixed;
                 if(wild)u.Attack=Repeat(u.work,.85f)<.34f?.2f:0;
                 if(u.work<(fish?3:n.Wildlife==Catch.Deer?2.5f:wild?1.3f:2))return;
@@ -368,12 +354,11 @@ namespace LastCaravan
                 u.Task=Job.Deliver;
                 u.reroute=0;
             }
-            // Supply links can change while a worker is carrying resources.
             Building drop=null;
             float best=float.MaxValue;
             foreach(var b in Buildings)
             {
-                if(b.Enemy!=u.Enemy||!b.Active||!b.Connected)continue;
+                if(b.Enemy!=u.Enemy||!b.Active||!b.Complete)continue;
                 if(b.Kind!=Site.Hall && !(b.Kind==Site.Mill&&u.Cargo==Resource.Wood) &&
                    !(b.Kind==Site.Mine&&u.Cargo==Resource.Gold))continue;
                 float d=(u.Pos-b.Pos).sqrMagnitude;
