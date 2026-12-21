@@ -1,0 +1,5 @@
+## Mobile game team
+
+For every game request, the lead reads the role definitions in `agents/` and automatically delegates relevant work to the named specialists. The owner does not need to mention them. Consult `game_growth_consultant` when proposing or evaluating features, store appeal, onboarding, or reasons for new players to return. Bring its recommendation into the feature discussion before implementation. Use `game_designer` for player-facing decisions, `gameplay_engineer` for implementation or code investigation, and `mobile_qa` for test design and independent verification. Parallelize independent investigation and give each shared file one editor at a time. For advice-only requests keep all roles advisory. Specialists follow their assigned scope and return findings to the lead without further delegation.
+
+If the client only exposes generic subagents, pass the corresponding role file's instructions to each assigned subagent. If delegation is unavailable, apply the roles in the lead chat and disclose that limitation.

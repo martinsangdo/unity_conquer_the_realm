@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: daa051212e0414c639d7426414aaf053, type: 3}
+  m_Name: Wolf Warrior
+  m_EditorClassIdentifier: Assembly-CSharp::GuardTheRelic.HeroData
+  title: Wolf Warrior
+  portrait: {fileID: 21300000, guid: 9973f8ac963b04a4db39573db0939875, type: 2}
+  frames:
+  - {fileID: 8198179829642917700, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  - {fileID: 3034928523020557660, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  - {fileID: -2842817277280327384, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  - {fileID: -2010326186741664462, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  runFrames:
+  - {fileID: 7319145839251341662, guid: 1e61bc5d8ad6647dfb3bc61ad9c04fb4, type: 2}
+  - {fileID: -6987895722615029092, guid: 1e61bc5d8ad6647dfb3bc61ad9c04fb4, type: 2}
+  - {fileID: -6470299956510773928, guid: 1e61bc5d8ad6647dfb3bc61ad9c04fb4, type: 2}
+  - {fileID: 399842600196825248, guid: 1e61bc5d8ad6647dfb3bc61ad9c04fb4, type: 2}
+  cost: 40
+  hp: 170
+  damage: 18
+  range: 125
+  interval: 0.4

@@ -1,0 +1,106 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c8d4016334fb412181612dc8319969e, type: 3}
+  m_Name: GameConfig
+  m_EditorClassIdentifier: Assembly-CSharp::CaravanShift.GameConfig
+  heroes:
+  - {fileID: 21300000, guid: c2a4d8da28c6846e7a2514759e557e87, type: 2}
+  - {fileID: 21300000, guid: d642ea98d52e547899f2b3b90d781905, type: 2}
+  - {fileID: 21300000, guid: 9973f8ac963b04a4db39573db0939875, type: 2}
+  - {fileID: 21300000, guid: 2537447b24cc744d4b90a4c93003e28b, type: 2}
+  monsters:
+  - {fileID: 21300000, guid: 3e334ed26aadf492ea50d68c401d2e1b, type: 2}
+  - {fileID: 21300000, guid: 71480596d251d4631a2ebd817f5234a0, type: 2}
+  - {fileID: 21300000, guid: ab90093c1960c47a687139d67db5e06b, type: 2}
+  - {fileID: 21300000, guid: e24235ea7dc8f4dba8e437d1ef7d3333, type: 2}
+  dragon: {fileID: 21300000, guid: a56cec6ba47614d1aadb16dd9662a491, type: 2}
+  gate: {fileID: 21300000, guid: 6086a03d05bca467e9d2386ebf86fc82, type: 2}
+  board: {fileID: 21300000, guid: 80142d88bf8aa4b519b4a71e2d2d8843, type: 2}
+  battlefield: {fileID: 21300000, guid: f3f0ef63cadb041b88ac4828549bee87, type: 2}
+  fortress: {fileID: 21300000, guid: 518fa380b4015480d946d5ff8a0a495a, type: 2}
+  coin: {fileID: 21300000, guid: 716d0efd55391469587456c666e62b88, type: 2}
+  portraits:
+  - {fileID: 21300000, guid: b1a910d0da0b0460fbe6907d3dd67da2, type: 2}
+  - {fileID: 21300000, guid: 1f087e6bb32e447d28d2d90c703ef798, type: 2}
+  - {fileID: 21300000, guid: e4bda3a4a81fc48d78ee91709fac863a, type: 2}
+  home: {fileID: 21300000, guid: 1140d42744d5e42cc8cdfecdce1088d7, type: 2}
+  fighters:
+  - {fileID: 21300000, guid: 6b565428cd27f44d18381903ee9875ef, type: 2}
+  - {fileID: 21300000, guid: 40c36ee26276c4d939da6dad30c0f876, type: 2}
+  - {fileID: 21300000, guid: 57178f8198be34194b88fec378177cd5, type: 2}
+  foes:
+  - {fileID: 21300000, guid: 32c5560dcc3ed445b879a6f1045307ab, type: 2}
+  - {fileID: 21300000, guid: cbc189acf94c24dcf99e82cffd5e11bc, type: 2}
+  - {fileID: 21300000, guid: f50e835dcd80949e48c76a96b512ae74, type: 2}
+  attacks:
+  - {fileID: 21300000, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  - {fileID: -3996441823466518807, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  - {fileID: -2962317342235965556, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  - {fileID: -1456194574176806133, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  - {fileID: -8038880351135174235, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  - {fileID: 3868122174788362263, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  - {fileID: 7944498362183433150, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  - {fileID: -3002807366109770552, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  - {fileID: 8198179829642917700, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  - {fileID: 3034928523020557660, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  - {fileID: -2842817277280327384, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  - {fileID: -2010326186741664462, guid: 23eb0f9db63b94732a081b55449f5cf2, type: 2}
+  strides:
+  - {fileID: 21300000, guid: 7bbc91b3840fb41a08e204e6ff2b8e16, type: 2}
+  - {fileID: -2696844871767760379, guid: 7bbc91b3840fb41a08e204e6ff2b8e16, type: 2}
+  - {fileID: -7862707875369772843, guid: 7bbc91b3840fb41a08e204e6ff2b8e16, type: 2}
+  - {fileID: 817963276177407447, guid: 7bbc91b3840fb41a08e204e6ff2b8e16, type: 2}
+  - {fileID: 7879644694645509429, guid: 7bbc91b3840fb41a08e204e6ff2b8e16, type: 2}
+  - {fileID: 3825905874880170459, guid: 7bbc91b3840fb41a08e204e6ff2b8e16, type: 2}
+  - {fileID: 5868510097725010274, guid: 7bbc91b3840fb41a08e204e6ff2b8e16, type: 2}
+  - {fileID: -5916628786280225722, guid: 7bbc91b3840fb41a08e204e6ff2b8e16, type: 2}
+  - {fileID: -3940239462478564063, guid: 7bbc91b3840fb41a08e204e6ff2b8e16, type: 2}
+  - {fileID: -3062355536534924867, guid: 7bbc91b3840fb41a08e204e6ff2b8e16, type: 2}
+  - {fileID: -7339610098304719804, guid: 7bbc91b3840fb41a08e204e6ff2b8e16, type: 2}
+  - {fileID: -5382883334260047346, guid: 7bbc91b3840fb41a08e204e6ff2b8e16, type: 2}
+  dragonPoses:
+  - {fileID: 21300000, guid: 994dd79d83f0543189b505042b3e0504, type: 2}
+  - {fileID: -7068514950825650781, guid: 994dd79d83f0543189b505042b3e0504, type: 2}
+  - {fileID: 1003768359059524323, guid: 994dd79d83f0543189b505042b3e0504, type: 2}
+  - {fileID: -6634629305156617077, guid: 994dd79d83f0543189b505042b3e0504, type: 2}
+  fireFrames:
+  - {fileID: 21300000, guid: 987367c37a69d44b6b96e0375276ca51, type: 2}
+  - {fileID: -347184048126031608, guid: 987367c37a69d44b6b96e0375276ca51, type: 2}
+  - {fileID: 8744256983790760061, guid: 987367c37a69d44b6b96e0375276ca51, type: 2}
+  - {fileID: 8705290157085465966, guid: 987367c37a69d44b6b96e0375276ca51, type: 2}
+  biomes:
+  - {fileID: 11400000, guid: 5ea226e51c8db4449af9a5d8cee5e4c0, type: 2}
+  - {fileID: 11400000, guid: 32ca9259156774029b0fa772902e6b51, type: 2}
+  - {fileID: 11400000, guid: 2f30281bcc4d446249c0dbc92c91bb66, type: 2}
+  modifiers:
+  - title: Frenzy Clock
+    description: Double boost per match
+    prepRate: 2
+    enemyHP: 1
+    ringSpeed: 1
+  - title: Shielded Swarm
+    description: Enemies have 35% more HP
+    prepRate: 1
+    enemyHP: 1.35
+    ringSpeed: 1
+  - title: Double Strike
+    description: Dragon attacks 30% faster
+    prepRate: 1
+    enemyHP: 1
+    ringSpeed: 1.3
+  upgrades:
+  - title: Prep Multiplier
+    baseCost: 50
+  - title: Lane Attack Power
+    baseCost: 50
+  - title: Parry Damage
+    baseCost: 50

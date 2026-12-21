@@ -1,0 +1,104 @@
+#sky, #revive, #effects, #camp, #play, .arena {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+}
+#sky, #revive, #effects { align-items: center; justify-content: center; }
+#sky { background-color: #112436; }
+#frame {
+    width: 540px; height: 960px; flex-shrink: 0;
+    color: #fff2ce; font-size: 24px; -unity-font-style: bold;
+    -unity-text-align: middle-center;
+}
+Label { color: #fff7de; margin: 0; padding: 0; -unity-text-align: middle-center; text-shadow: 0 2px 1px #100e19; }
+.small { font-size: 19px; color: #ffeac2; }
+.gold { font-size: 26px; color: #ffda78; }
+.row { flex-direction: row; justify-content: space-between; align-items: center; }
+.wood, .card, #status, #dock, #dragonHP, #combo {
+    background-color: rgba(18,36,57,0.96); border-width: 3px; border-color: #cf9853;
+    border-radius: 14px; padding: 10px; justify-content: space-around;
+}
+Button {
+    background-image: none; background-color: #254967; color: #fff5d4;
+    border-width: 3px; border-bottom-width: 6px; border-radius: 13px;
+    border-color: #efc47e; border-bottom-color: #925827;
+    margin: 4px 2px; padding: 0; height: 62px; font-size: 21px;
+    -unity-font-style: bold; -unity-text-align: middle-center;
+    align-items: center; justify-content: center;
+}
+Button.primary { background-color: #ffc452; color: #402019; font-size: 29px; height: 82px; border-color: #ffe597; border-bottom-color: #a45427; }
+Button:hover { border-color: #fff5b3; }
+Button:active { scale: 0.96 0.96; background-color: #b67736; }
+Button:disabled { opacity: 0.84; }
+#camp { padding: 14px 47px 40px; align-items: stretch; justify-content: space-between; }
+#title { font-size: 46px; color: #ffda78; text-shadow: 0 4px 1px #492114; }
+#crest { height: 122px; width: 122px; align-self: center; border-radius: 65px; border-width: 5px; border-color: #f2c975; overflow: hidden; background-color: #742d28; background-size: cover; }
+#notice { height: 164px; }
+#wallet { background-color: #322118; border-radius: 18px; height: 40px; }
+#shop Button { height: 58px; }
+#start { margin-top: 50px; }
+#status { height: 143px; border-radius: 0; border-width: 0; border-bottom-width: 4px; padding: 6px 22px 12px; }
+#ledger { height: 41px; }
+#score, #balance { font-size: 19px; color: #ffd371; width: 155px; }
+#clock { font-size: 35px; color: white; }
+#stats { font-size: 20px; }
+.bar, .meter { height: 13px; background-color: #211b21; border-radius: 9px; overflow: hidden; border-width: 2px; border-color: #daa758; }
+#boost, #gateFill, #bossFill { height: 100%; background-color: #ffbf39; }
+#hint { position: absolute; top: 159px; align-self: center; font-size: 22px; background-color: rgba(12,25,40,0.86); padding: 8px 18px; border-radius: 22px; }
+#prep { top: 222px; bottom: 0; align-items: center; }
+#combo { height: 46px; padding: 0 34px; border-radius: 23px; }
+#cards { height: 269px; width: 468px; margin-top: 18px; margin-bottom: 13px; }
+.card { width: 143px; height: 251px; align-items: center; opacity: 0.87; padding: 3px; background-color: #f3d59e; border-color: #b08048; border-width: 4px; }
+.card Label { color: #502f20; text-shadow: 0 0 0 rgba(0,0,0,0); font-size: 19px; }
+.active { border-color: #fff282; border-width: 5px; opacity: 1; background-color: #ffe9ad; scale: 1.06 1.06; }
+#heroes { width: 502px; height: 200px; margin-top: 10px; }
+.hero { width: 118px; height: 182px; justify-content: space-evenly; background-color: #14283c; overflow: hidden; }
+.hero Label { font-size: 20px; }
+.portrait { border-radius: 8px; overflow: hidden; }
+#road { top: 308px; }
+#lanes { height: 355px; }
+Button.lane, Button.lane:hover, Button.lane:active { height: 117px; width: 540px; margin: 0; border-width: 0; background-color: rgba(0,0,0,0); align-items: flex-start; padding-left: 88px; }
+#dock { position: absolute; bottom: 0; left: 0; right: 0; height: 229px; padding: 0 135px 76px 9px; border-width: 0; border-top-width: 5px; border-radius: 0; }
+.shortcut, #breath { width: 112px; height: 112px; border-width: 4px; border-radius: 58px; overflow: visible; background-color: #382235; }
+.shortcut Label, #breath Label { position: absolute; bottom: -21px; width: 94px; border-width: 2px; border-radius: 14px; border-color: #e5b76f; height: 33px; background-color: #11263a; font-size: 17px; padding-bottom: 1px; }
+#breath { position: absolute; bottom: 88px; right: 10px; }
+#breath:disabled { opacity: 0.76; }
+#breath.primary { border-color: #fff174; }
+#gateBar, #gateLabel { position: absolute; bottom: 30px; left: 34px; right: 34px; height: 35px; }
+#gateLabel { font-size: 21px; }
+#gateFill, #bossFill { background-color: #d53832; }
+#boss { align-items: center; }
+#dragonHP { position: absolute; top: 227px; height: 58px; padding: 0 16px; font-size: 22px; }
+#bossMeter { position: absolute; top: 274px; width: 426px; height: 20px; }
+#target { position: absolute; top: 443px; left: 28px; width: 230px; height: 230px; align-items: center; justify-content: center; }
+.ring { position: absolute; width: 226px; height: 226px; border-radius: 115px; border-width: 7px; border-color: #ffdc73; background-color: rgba(255,197,73,0.09); }
+#ring { background-color: rgba(0,0,0,0); border-color: #fffae0; border-width: 4px; }
+#parry { position: absolute; bottom: 62px; width: 406px; border-radius: 44px; border-width: 5px; border-color: #ffe48a; }
+#revive { background-color: rgba(10,12,22,0.85); }
+#revive .wood { height: 390px; width: 484px; }
+.popup { position: absolute; font-size: 35px; color: #ffef84; text-shadow: 0 3px 2px #251724; }
+#frame, #frame Label, #frame Button {
+    -unity-font-definition: initial;
+    -unity-font: url("../DragonCrashers/ChelaOne-Regular.ttf");
+    -unity-font-style: normal;
+}
+#title { font-size: 51px; }
+#balance { padding-left: 30px; }
+#hall { position: absolute; left: 0; right: 0; top: 0; height: 326px; }
+#camp { background-color: rgba(6,14,26,0.17); }
+#camp #title, #camp #route, #camp #records { -unity-text-outline-color: #121020; -unity-text-outline-width: 2px; }
+#hint, #gateLabel, .popup { -unity-text-outline-color: #171220; -unity-text-outline-width: 1px; }
+#camp #crest { background-color: rgba(30,13,35,0.8); }
+#prep > .small { font-size: 21px; }
+#progress { height: 100%; background-color: #ffbd4b; }
+#multiplier { position: absolute; bottom: 74px; font-size: 31px; }
+#chargeTrack { position: absolute; bottom: 40px; width: 420px; height: 22px; border-width: 3px; }
+#boost { background-color: #90e96d; }
+#heroes { margin-top: 2px; height: 182px; }
+#cards { margin-bottom: 5px; margin-top: 14px; }
+#balance { height: 24px; }
+#breath Label, .shortcut Label { height: 31px; font-size: 19px; }
+#breath:disabled { opacity: 1; }
+#breath:disabled Label { color: #ffcb83; }
+#records { font-size: 22px; }
+
+.enemyTrack { position: absolute; top: 0; left: 24px; width: 44px; height: 7px; border-radius: 4px; border-width: 1px; border-color: #391c16; background-color: #391c16; overflow: hidden; }
+.enemyFill { height: 100%; background-color: #ff493a; }

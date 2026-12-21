@@ -1,0 +1,67 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="CaravanShiftHUD.uss" />
+    <ui:VisualElement name="sky">
+        <ui:VisualElement name="frame">
+            <ui:VisualElement name="camp">
+                <ui:Label name="records" class="small" />
+                <ui:VisualElement name="crest" />
+                <ui:Label name="title" />
+                <ui:Label name="route" class="gold" />
+                <ui:VisualElement class="wood" name="notice">
+                    <ui:Label name="modifier" class="gold" />
+                    <ui:Label name="detail" class="small" />
+                    <ui:Button name="reward" />
+                </ui:VisualElement>
+                <ui:Label name="wallet" class="gold" />
+                <ui:VisualElement name="shop" />
+                <ui:Button name="start" class="primary" />
+            </ui:VisualElement>
+            <ui:VisualElement name="play">
+                <ui:VisualElement class="wood" name="status">
+                    <ui:VisualElement class="row" name="ledger">
+                        <ui:Label name="score" />
+                        <ui:Label name="clock" />
+                        <ui:Label name="balance" />
+                    </ui:VisualElement>
+                    <ui:Label name="phase" class="gold" />
+                    <ui:Label name="stats" />
+                    <ui:VisualElement class="bar"><ui:VisualElement name="progress" /></ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Label name="hint" />
+                <ui:VisualElement name="prep" class="arena">
+                    <ui:Label name="combo" class="gold" />
+                    <ui:VisualElement name="cards" class="row" />
+                    <ui:Label text="CHOOSE YOUR HERO" class="small" />
+                    <ui:VisualElement name="heroes" class="row" />
+                    <ui:Label name="multiplier" class="gold" />
+                    <ui:VisualElement class="bar" name="chargeTrack"><ui:VisualElement name="boost" /></ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="road" class="arena">
+                    <ui:VisualElement name="lanes" />
+                    <ui:VisualElement name="dock" class="row" />
+                    <ui:Button name="breath" />
+                    <ui:VisualElement name="gateBar" class="meter"><ui:VisualElement name="gateFill" /></ui:VisualElement>
+                    <ui:Label name="gateLabel" />
+                </ui:VisualElement>
+                <ui:VisualElement name="boss" class="arena">
+                    <ui:Label name="dragonHP" class="gold" />
+                    <ui:VisualElement class="meter" name="bossMeter"><ui:VisualElement name="bossFill" /></ui:VisualElement>
+                    <ui:VisualElement name="target">
+                        <ui:VisualElement name="shield" class="ring" />
+                        <ui:VisualElement name="ring" class="ring" />
+                    </ui:VisualElement>
+                    <ui:Button name="parry" text="PARRY" class="primary" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="effects" picking-mode="Ignore" />
+            <ui:VisualElement name="revive">
+                <ui:VisualElement class="wood">
+                    <ui:Label text="GATE FALLEN" class="gold" />
+                    <ui:Label text="One rescue per shift" />
+                    <ui:Button name="rescue" text="Revive at 50 HP  /  Mock ad" class="primary" />
+                    <ui:Button name="end" text="Keep gold and finish" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

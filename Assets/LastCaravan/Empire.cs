@@ -1,0 +1,472 @@
+using System.Collections.Generic;
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+namespace LastCaravan
+{
+    public sealed partial class Empire
+    {
+        public enum Role { King, Worker, Knight, Archer, Elite, Mage, Healer, Beast, Scout, Ranger }
+        public enum Site { Hall, House, Farm, Mill, Mine, Barracks, Range, Tower, Smith, Castle, Academy, Market, Monument }
+        public enum Resource { Wood, Food, Gold }
+        public enum Job { Idle, Move, Gather, Deliver, Build, Attack, Hunt }
+
+        public class Entity
+        {
+            public Vector2 Pos;
+            public float HP, MaxHP, Flash;
+            public bool Active => HP>0;
+            public bool Enemy;
+            internal Entity next;
+        }
+        public sealed class Unit : Entity
+        {
+            public Role Kind;
+            public Job Task;
+            public bool Moving;
+            public bool FemaleWorker {get;internal set;}
+            public float Facing=1, Attack, Gait;
+            public Vector2 Destination;
+            public Entity Target;
+            public Node Source;
+            public Resource Cargo;
+            internal bool carryingFruit;
+            public bool ShowsPickaxe=>!Enemy && Kind==Role.Worker && Task==Job.Gather && Source?.Kind==Resource.Gold;
+            public bool ShowsHammer=>!Enemy && Kind==Role.Worker && Task==Job.Build;
+            public bool ShowsFruitBasket=>!Enemy && Kind==Role.Worker &&
+                (Task==Job.Gather && Source?.Fruit==true || Task==Job.Deliver && Load>0 && carryingFruit);
+            public int Load;
+            internal Vector2 waypoint, home;
+            internal float reroute,reload,work;
+            // While idle the saved task timer holds the next assignment time.
+            // Order clears it before the next job starts accumulating work.
+            internal float IdleUntil {get=>work;set=>work=value;}
+            internal bool raider;
+            public bool Fleeing {get;internal set;}
+            public bool Sheltered {get;internal set;}
+            internal Building refuge;
+            internal float safeAt,searchAt;
+            internal Vector2 dangerOrigin;
+        }
+        public sealed class Building : Entity
+        {
+            public Site Kind;
+            public bool Complete => Progress>=1;
+            public bool Capital, Connected, Prosperous;
+            public float Progress, TrainProgress;
+            public Role? Training;
+            public Building Parent;
+            public int Occupants {get;internal set;}
+            internal float reload;
+            internal Node crop;
+        }
+        public enum Catch { None, Deer, Rabbit, Fish }
+        public sealed class Node
+        {
+            public Vector2 Pos;
+            public Resource Kind;
+            public int Remaining;
+            internal Building farm;
+            internal bool isMeat;
+            internal bool Fruit=>Kind==Resource.Food && Wildlife==Catch.None && !isMeat;
+            public Catch Wildlife;
+            internal float phase, pondWidth;
+            public Vector2 Location(float time)
+            {
+                if(Wildlife==Catch.None||Wildlife==Catch.Fish)return Pos;
+                float cycle=Repeat(time+phase,10);
+                float step=SmoothStep(0,1,Repeat(cycle,5)/1.35f);
+                return Pos+Vector2.right*((cycle>=5?-1:1)*Lerp(-57,57,step));
+            }
+        }
+
+        public readonly List<Unit> Units=new(150);
+        bool nextFemaleWorker;
+        public readonly List<Building> Buildings=new();
+        public readonly List<Node> Nodes=new();
+        public readonly List<Journey.FX> Effects=new(120);
+        internal readonly List<(Unit Unit,float Life)> Deaths=new(24);
+        internal System.Func<Vector2,bool> DeathVisible;
+        public readonly Unit Scout;
+        public Unit Warlord {get;private set;}
+        public readonly Building Capital;
+        public Building Rival {get;private set;}
+        public const int KingdomCount=3;
+        public int Freed {get;private set;}
+        public float Time {get;private set;}
+        public bool Won,Lost;
+        public string Result="", Error="";
+        public const float MonumentGoal=120;
+        public float MonumentTime {get;private set;}
+        public int Population=>own.population;
+        public int QueuedPopulation=>own.queued;
+        public const int WorkerCap=15, MilitaryCap=25, PopulationCap=WorkerCap+MilitaryCap;
+        public int Limit=>Min(PopulationCap,own.limit);
+        public int Workers=>WorkerCount(false);
+        public int Military=>Population-Workers;
+        public int QueuedWorkers=>WorkerReservations(false);
+        public int QueuedMilitary=>own.queued-QueuedWorkers;
+
+        // Derive the split from the roster so existing saves need no new counters.
+        int WorkerCount(bool enemy)
+        {
+            int count=0;
+            foreach(var u in Units)
+                if(u.Enemy==enemy&&u.Active&&u.Kind==Role.Worker)count++;
+            return count;
+        }
+        int WorkerReservations(bool enemy)
+        {
+            int count=0;
+            foreach(var b in Buildings)
+                if(b.Enemy==enemy&&b.Active&&b.Training==Role.Worker)count++;
+            return count;
+        }
+        public string PopulationBlock(Role kind)=>PopulationError(kind,false)??"";
+        string PopulationError(Role role,bool enemy,bool includeQueues=true)
+        {
+            var stock=Side(enemy);
+            int total=stock.population+(includeQueues?stock.queued:0);
+            int workers=WorkerCount(enemy)+(includeQueues?WorkerReservations(enemy):0);
+            if(role==Role.Worker&&workers>=WorkerCap)return "Workers full";
+            if(role!=Role.Worker&&total-workers>=MilitaryCap)return "Army full";
+            if(total>=PopulationCap)return "Population full";
+            if(total>=stock.limit)return "Build more houses";
+            return null;
+        }
+        public int Wood=>own.wood;
+        public int Gold=>own.gold;
+        public int Food=>own.food;
+        public int Age=>own.age;
+        public int Upgrades=>own.upgrades;
+        public int Towns {get;private set;}
+        public int ProsperousTowns {get;private set;}
+        public float RaidIn=>Max(0,nextRaid-Time);
+        class Stock
+        {
+            public int population, queued, upgrades, limit=10, age=1, wood=190,food=140,gold=80;
+        }
+        readonly Stock own=new();
+        Stock rival=new();
+        Stock Side(bool enemy)=>enemy?rival:own;
+        bool ended=>Won||Lost;
+        float accumulated, supplyCheck;
+        internal float FrameTime=>accumulated;
+        const float Fixed=.05f;
+
+        public Empire()
+        {
+            Capital=Base(EmpireMap.Home,false);
+            Rival=Base(EmpireMap.Rival,true);
+            Scout=Soldier(Role.Scout,Capital.Pos+new Vector2(0,210),false);
+            StartSettlement(Capital);
+            StartSettlement(Rival);
+
+            for(int i=0;i<30;i++)
+            {
+                Vector2 p=EmpireMap.Snap(new Vector2(900+i%6*2730+(i*197)%650,730+i/6*1940+(i*251)%580));
+                if(Dist(p,Capital.Pos)<1100 || Dist(p,Rival.Pos)<1100)p+=Vector2.right*1250;
+                for(int j=0;j<3;j++)
+                {
+                    float a=i+j*2.1f;
+                    Deposit((Resource)j,p+new Vector2(Cos(a),Sin(a))*300,j==(int)Resource.Gold?700:1300);
+                }
+                Soldier(Role.Beast,p,false);
+            }
+            // Keep 39,000 gold outside the capitals. Both approaches to each bridge
+            // have a rich seam, with nine smaller deposits between the old clusters.
+            foreach(int y in new[]{2050,5000,7950})
+            {
+                Deposit(Resource.Gold,new Vector2(7340,y-370),1800);
+                Deposit(Resource.Gold,new Vector2(8660,y+370),1800);
+            }
+            for(int row=0;row<3;row++)
+            {
+                int y=1790+row*3000;
+                Deposit(Resource.Gold,new Vector2(3100,y),800);
+                Deposit(Resource.Gold,new Vector2(row==1?9150:6850,y),800);
+                Deposit(Resource.Gold,new Vector2(12900,y),800);
+            }
+            // Scatter smaller harvestable groves between the rich deposits.
+            // Leave the starting regions clear for the first two settlements.
+            var roll=new System.Random(713);
+            for(int cy=0;cy<10;cy++)
+            for(int cx=0;cx<16;cx++)
+            {
+                var p=new Vector2(cx*1000+roll.Next(180,820),cy*1000+roll.Next(150,850));
+                if(!EmpireMap.Walkable(p)||Dist(p,Capital.Pos)<2400||Dist(p,Rival.Pos)<2100)continue;
+                bool space=true;
+                foreach(var n in Nodes)if(Dist(p,n.Pos)<350){space=false;break;}
+                if(space)Deposit(Resource.Wood,p,650);
+            }
+            // Smaller stands between settlements. Keep the main road and bridge decks open.
+            int firstStand=Nodes.Count;
+            for(int y=300;y<9900;y+=580)
+            for(int x=260;x<15900;x+=620)
+            {
+                var p=new Vector2(x+roll.Next(-140,141),y+roll.Next(-150,151));
+                TryStand(p);
+            }
+            // Append after existing deposits to preserve the starting worker assignments.
+            int endStand=Nodes.Count;
+            Deposit(Resource.Wood,Capital.Pos+new Vector2(-180,-75),650);
+            for(int i=firstStand;i<endStand;i++)
+            {
+                float angle=(float)roll.NextDouble()*2*PI;
+                var p=Nodes[i].Pos+new Vector2(Cos(angle),Sin(angle))*335;
+                if(Dist(p,Capital.Pos)>2500&&Dist(p,Rival.Pos)>2500)TryStand(p);
+            }
+            Supply();
+        }
+        void StartSettlement(Building hall)
+        {
+            bool ai=hall.Enemy;
+            Vector2 h=hall.Pos;
+            float sign=ai?-1:1;
+            int first=Nodes.Count;
+            Deposit(Resource.Wood,h+new Vector2(-440,0)*sign,3600);
+            Deposit(Resource.Food,h+new Vector2(410,105)*sign,2400);
+            Deposit(Resource.Gold,h+new Vector2(395,-145)*sign,1000);
+            Deposit(Resource.Gold,h+new Vector2(-65,-235)*sign,1000);
+            Deposit(Resource.Gold,h+new Vector2(175,250)*sign,1000);
+            for(int n=0;n<3;n++)
+            {
+                var offset=n==0?new Vector2(-180,100):n==1?new Vector2(185,95):new Vector2(156,-120);
+                Unit u=Soldier(Role.Worker,h+offset*sign,ai);
+                if(ai&&u!=null)Collect(u,Nodes[first+n]);
+            }
+        }
+        void TryStand(Vector2 p)
+        {
+            if(!EmpireMap.Walkable(p)||Abs(p.x-8000)<420||
+                Abs(p.x-8000)<1270&&Abs(p.y-EmpireMap.Bridge(p.y))<300)return;
+            float road=7900-5800*Clamp01((p.x-2800)/10100)+Sin(p.x*.0013f)*178;
+            if(Abs(p.y-road)<210||Dist(p,Capital.Pos)<950||Dist(p,Rival.Pos)<1100)return;
+            foreach(var n in Nodes)if((p-n.Pos).sqrMagnitude<320*320)return;
+            Deposit(Resource.Wood,p,420);
+        }
+        static float Dist(Vector2 a,Vector2 b)=>Vector2.Distance(a,b);
+        Node Deposit(Resource kind,Vector2 p,int amount)
+        {
+            var n=new Node{Kind=kind,Pos=EmpireMap.Snap(p),Remaining=amount};
+            Nodes.Add(n);
+            return n;
+        }
+        Unit Soldier(Role role,Vector2 p,bool enemy)
+        {
+            if(role!=Role.Beast&&PopulationError(role,enemy)!=null)return null;
+            return SpawnUnit(role,p,enemy);
+        }
+        Unit SpawnUnit(Role role,Vector2 p,bool enemy)
+        {
+            float hp=role switch {Role.Scout=>110,Role.Ranger=>280,Role.King=>680,Role.Worker=>80,Role.Archer=>95,Role.Elite=>320,
+                Role.Knight=>190,Role.Beast=>65,_=>100};
+            p=EmpireMap.Snap(p);
+            var u=new Unit{Kind=role,Pos=p,home=p,Destination=p,HP=hp,MaxHP=hp,Enemy=enemy};
+            if(role==Role.Worker&&!enemy)
+            {
+                u.FemaleWorker=nextFemaleWorker;
+                nextFemaleWorker=!nextFemaleWorker;
+            }
+            Units.Add(u);
+            if(enemy&&role==Role.Knight&&Warlord==null)Warlord=u;
+            if(role!=Role.Beast)Side(enemy).population++;
+            return u;
+        }
+        bool Mine(Unit u)=>!ended && u!=null && u.Active&&!u.Sheltered&&!u.Enemy && u.Kind!=Role.Beast && Units.Contains(u);
+        bool Worker(Unit u)=>Mine(u)&&u.Kind==Role.Worker;
+        bool Fail(string reason){Error=reason;return false;}
+        void Order(Unit u,Job job,Entity target=null)
+        {
+            u.Fleeing=false;
+            u.refuge=null;
+            u.Task=job;
+            u.Target=target;
+            u.Source=null;
+            u.reroute=0;
+            u.Moving=false;
+            u.work=0;
+            u.home=u.Pos;
+            u.Destination=u.Pos;
+        }
+        public bool Stop(Unit u)
+        {
+            if(!Mine(u))return false;
+            Order(u,Job.Idle);
+            return true;
+        }
+        public bool Move(Unit u,Vector2 point)
+        {
+            if(!Mine(u)||!EmpireMap.Walkable(point))return Fail("Choose open ground");
+            Order(u,Job.Move);
+            u.Destination=point;
+            return true;
+        }
+
+        Building NearbyShelter(Unit u)
+        {
+            Building best=null;
+            float distance=1800;
+            foreach(var b in Buildings)
+            {
+                if(b.Enemy||!b.Active||!b.Complete||b.Kind==Site.Farm||b.Kind==Site.Monument)continue;
+                var step=EmpireMap.Step(u.Pos,b.Pos);
+                float route=Dist(u.Pos,step)+Dist(step,b.Pos);
+                if(route>=distance)continue;
+                best=b;
+                distance=route;
+            }
+            return best;
+        }
+
+        // Suspend the job in place so cargo, work progress and orders survive the retreat.
+        bool SeekSafety(Unit u)
+        {
+            if(u.refuge!=null&&!u.refuge.Active)
+            {
+                if(u.Sheltered)u.refuge.Occupants--;
+                u.Sheltered=false;
+                u.refuge=null;
+                u.reroute=u.searchAt=0;
+            }
+            var threat=Closest(u,600,threatsOnly:true);
+            if(threat!=null)
+            {
+                if(!u.Fleeing&&!u.Sheltered)
+                {
+                    u.dangerOrigin=u.Pos;
+                    u.reroute=u.searchAt=u.Attack=0;
+                }
+                u.safeAt=Time+3;
+            }
+            else if(!u.Fleeing&&!u.Sheltered)return false;
+            else if(Time>=u.safeAt)
+            {
+                // Avoid sending workers straight back to occupied ground.
+                if(Closest(u,600,threatsOnly:true,origin:u.dangerOrigin)==null)
+                {
+                    if(u.Sheltered)u.refuge.Occupants--;
+                    u.Sheltered=u.Fleeing=false;
+                    u.refuge=null;
+                    u.reroute=0;
+                    return false;
+                }
+                u.safeAt=Time+3;
+            }
+            if(u.Sheltered)return true;
+            u.Fleeing=true;
+            if(u.refuge==null&&Time>=u.searchAt)
+            {
+                u.refuge=NearbyShelter(u);
+                u.searchAt=Time+.5f;
+                u.reroute=0;
+            }
+            if(u.refuge==null)
+            {
+                if(threat!=null)
+                {
+                    var away=u.Pos-threat.Pos;
+                    Walk(u,EmpireMap.Snap(u.Pos+(away==Vector2.zero?Vector2.right:away.normalized)*300));
+                }
+            }
+            else if(Dist(u.Pos,u.refuge.Pos)>Radius(u.refuge.Kind))Walk(u,u.refuge.Pos);
+            else
+            {
+                u.Fleeing=false;
+                u.Sheltered=true;
+                u.refuge.Occupants++;
+            }
+            return true;
+        }
+
+        void Walk(Unit u,Vector2 goal)
+        {
+            if(u.reroute<=Time || Dist(u.Pos,u.waypoint)<1)
+            {
+                u.waypoint=EmpireMap.Step(u.Pos,goal);
+                u.reroute=Time+.28f;
+            }
+            if(Abs(u.waypoint.x-u.Pos.x)>2)u.Facing=Sign(u.waypoint.x-u.Pos.x);
+            float speed=u.Kind==Role.Scout?235:u.Kind==Role.Worker?(u.Fleeing?215:164):u.Kind==Role.Elite?180:142;
+            var p=Vector2.MoveTowards(u.Pos,u.waypoint,speed*Fixed);
+            u.Moving=p!=u.Pos;
+            if(u.Moving)
+            {
+                float cycle=u.Kind==Role.Scout?105:u.Kind==Role.Beast?85:75;
+                u.Gait=Repeat(u.Gait+4*Vector2.Distance(u.Pos,p)/cycle,4);
+            }
+            u.Pos=p;
+        }
+        public void Tick(float dt)
+        {
+            accumulated+=dt;
+            while(!ended && accumulated>=Fixed)
+            {
+                accumulated-=Fixed;
+                Time+=Fixed;
+                for(int i=Deaths.Count-1;i>=0;i--)
+                {
+                    var death=Deaths[i];
+                    death.Life-=Fixed;
+                    if(death.Life<=0)Deaths.RemoveAt(i);
+                    else Deaths[i]=death;
+                }
+                for(int i=Effects.Count-1;i>=0;i--)
+                {
+                    var f=Effects[i];
+                    f.Life-=Fixed;
+                    if(f.Life<=0)Effects.RemoveAt(i);
+                    else Effects[i]=f;
+                }
+                Index();
+                if(Time>=supplyCheck){Supply();supplyCheck=Time+.5f;}
+                Think();
+                foreach(var b in Buildings)
+                {
+                    b.Flash=Max(0,b.Flash-Fixed);
+                    if(b.Active&&b.Complete)UpdateBuilding(b);
+                }
+                foreach(var u in Units)
+                {
+                    if(!u.Active)continue;
+                    u.Flash=Max(0,u.Flash-Fixed);
+                    u.Attack=Max(0,u.Attack-Fixed);
+                    u.Moving=false;
+                    if(!u.Enemy&&u.Kind==Role.Worker&&u.Task!=Job.Attack&&SeekSafety(u))continue;
+                    if(u.Task==Job.Move)
+                    {
+                        Walk(u,u.Destination);
+                        if(Dist(u.Pos,u.Destination)<5)Order(u,Job.Idle);
+                    }
+                    else if(u.Task==Job.Gather || u.Task==Job.Deliver || u.Task==Job.Build)Work(u);
+                    else Combat(u);
+                    if(u.Active)SpaceTroops(u);
+                }
+                for(int i=Units.Count-1;i>=0;i--)
+                {
+                    var u=Units[i];
+                    if(u.Active)continue;
+                    if(!u.Sheltered&&((!u.Enemy&&u.Kind!=Role.Beast)||DeathVisible?.Invoke(u.Pos)==true))
+                        Deaths.Add((u,.5f));
+                    if(u.Kind!=Role.Beast)Side(u.Enemy).population--;
+                    Units.RemoveAt(i);
+                }
+                for(int i=Buildings.Count-1;i>=0;i--)
+                {
+                    var b=Buildings[i];
+                    if(b.Active)continue;
+                    if(b.crop!=null)b.crop.Remaining=0;
+                    if(b.Training.HasValue)Side(b.Enemy).queued--;
+                    if(b.Kind==Site.Monument)MonumentTime=0;
+                    Buildings.RemoveAt(i);
+                    supplyCheck=0;
+                }
+                if(!Capital.Active){Lost=true;Result="Capital fallen";}
+                else if(!Rival.Active)Occupy();
+                if(ended)break;
+                if(ProsperousTowns>=5){Won=true;Result="Five prosperous towns";}
+                else if(MonumentTime>=MonumentGoal){Won=true;Result="Monument defended";}
+            }
+        }
+    }
+}

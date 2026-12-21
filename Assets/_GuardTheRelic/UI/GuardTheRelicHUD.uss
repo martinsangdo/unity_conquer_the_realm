@@ -1,0 +1,79 @@
+#screen, .full { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+#screen { background-color: #0c1322; align-items: center; justify-content: center; }
+#frame { width: 960px; height: 540px; flex-shrink: 0; overflow: hidden; background-size: cover; }
+#frame, #frame Label, #frame Button {
+    -unity-font-definition: initial;
+    -unity-font: url("../../_CaravanShift/DragonCrashers/ChelaOne-Regular.ttf");
+    -unity-font-style: normal;
+}
+Label, Button {
+    -unity-text-align: middle-center; font-size: 22px; color: #fff6dd;
+    margin: 0; padding: 0; text-shadow: 0 2px 1px #110f1c;
+}
+Button, .panel, .card {
+    border-width: 2px; border-bottom-width: 5px; border-color: #c89753; border-bottom-color: #8a552a;
+    border-radius: 12px; background-color: #233e58; background-image: none;
+}
+Button { height: 51px; justify-content: center; align-items: center; }
+Button:hover { border-color: #ffe291; }
+Button:active { scale: 0.96 0.96; }
+Button:disabled { opacity: 0.65; }
+Button.primary { font-size: 28px; height: 64px; background-color: #ffba39; color: #381e23; text-shadow: 0 1px 0 #ffe6aa; border-color: #ffe591; border-bottom-color: #ac5e20; }
+.panel { background-color: rgba(14,28,46,0.95); padding: 20px; justify-content: space-around; }
+.row { flex-direction: row; align-items: center; justify-content: space-between; }
+.heading { font-size: 36px; color: #ffe4a3; }
+.gold { font-size: 24px; color: #ffd15a; }
+#main { flex-direction: row; align-items: center; justify-content: space-around; background-color: rgba(7,11,25,0.24); }
+#banner { width: 440px; align-items: center; }
+.kicker, #title { -unity-text-outline-width: 4px; -unity-text-outline-color: #231525; }
+.kicker { font-size: 53px; letter-spacing: 4px; }
+#title { color: #ffd56a; font-size: 123px; margin-top: -28px; text-shadow: 0 7px 0 #833e1d; }
+#start { width: 300px; margin-top: 65px; }
+#sound { width: 154px; height: 42px; margin-top: 14px; font-size: 18px; }
+#armory { width: 395px; height: 458px; }
+.upgrade { height: 72px; margin-top: 8px; flex-direction: row; justify-content: space-between; padding: 0 14px; }
+.upgrade Label { -unity-text-align: middle-left; }
+.description { font-size: 16px; color: #bdd7e9; }
+#select, #results { background-color: rgba(5,11,25,0.77); align-items: center; justify-content: space-evenly; }
+#maps { width: 922px; height: 326px; flex-grow: 0; }
+.map { width: 216px; height: 305px; margin: 7px; overflow: hidden; justify-content: space-between; padding-bottom: 17px; flex-shrink: 0; }
+.mapArt { width: 100%; height: 178px; background-size: cover; }
+#back { width: 237px; }
+#bar, #dock { position: absolute; left: 0; right: 0; background-color: rgba(13,28,45,0.97); border-color: #cf9c56; }
+#bar { top: 0; height: 62px; padding: 0 16px; border-bottom-width: 3px; }
+#place { width: 173px; color: #ffdb91; }
+#meter, #fuel { border-width: 2px; border-radius: 10px; border-color: #e2b574; overflow: hidden; background-color: #301c22; }
+#meter { width: 225px; height: 30px; }
+#hp { height: 100%; background-color: #159984; }
+#hpText { position: absolute; width: 100%; height: 100%; font-size: 19px; }
+#wave { width: 174px; }
+#purse { width: 88px; justify-content: space-around; }
+#coin { width: 29px; height: 29px; }
+#reinforce { width: 164px; font-size: 18px; height: 44px; }
+#dock { height: 106px; bottom: 0; padding: 0 12px; border-top-width: 3px; }
+#shop { width: 704px; }
+.card { flex-direction: row; align-items: center; width: 169px; height: 85px; overflow: hidden; }
+.card .face { width: 68px; height: 100%; background-size: cover; }
+.card .details { width: 98px; }
+.card Label { font-size: 20px; }
+.card .gold { color: #ffcf58; font-size: 21px; }
+.poor { opacity: 0.64; }
+.card.selected, .card.guide { border-color: #fff48b; background-color: #426784; }
+#breath { flex-direction: row; width: 222px; height: 85px; background-color: #522335; }
+#dragon { width: 73px; height: 75px; background-size: contain; }
+#breathText { width: 134px; align-items: center; }
+#breathText Label { font-size: 19px; }
+#fuel { width: 120px; height: 12px; margin: 4px; }
+#charge { height: 100%; background-color: #ffb930; }
+#breath.ready { border-color: #fff398; background-color: #aa401d; }
+#hint { position: absolute; bottom: 109px; align-self: center; border-radius: 16px; font-size: 18px; background-color: rgba(9,23,36,0.86); padding: 4px 19px; }
+#relic, #ghost { position: absolute; width: 90px; height: 90px; background-size: contain; }
+.node { position: absolute; width: 72px; height: 72px; justify-content: center; align-items: center; }
+.socket { width: 46px; height: 46px; border-radius: 24px; border-width: 3px; border-color: #ffdf96; background-color: rgba(30,39,38,0.59); font-size: 30px; }
+.occupied .socket { width: 64px; height: 30px; border-width: 2px; margin-top: 30px; border-color: #fff0a4; background-color: rgba(46,26,14,0.4); }
+.valid .socket { border-color: #94ffb5; background-color: rgba(13,128,77,0.68); }
+.hover .socket { border-color: #4aff81; border-width: 5px; scale: 1.24 1.24; }
+#range { position: absolute; border-width: 2px; border-color: rgba(238,255,241,0.79); background-color: rgba(96,232,255,0.12); border-radius: 1000px; }
+#ghost { opacity: 0.86; }
+#summary { width: 440px; height: 475px; }
+.guard-marker { position: absolute; left: 18px; top: 44px; width: 36px; height: 16px; border-radius: 10px; border-width: 2px; border-color: #ffe38a; background-color: rgba(48,31,12,0.36); }

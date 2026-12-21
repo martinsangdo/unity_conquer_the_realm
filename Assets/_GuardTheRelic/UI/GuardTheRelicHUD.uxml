@@ -1,0 +1,63 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="GuardTheRelicHUD.uss" />
+    <ui:VisualElement name="screen">
+        <ui:VisualElement name="frame">
+            <ui:VisualElement name="main" class="full">
+                <ui:VisualElement name="banner">
+                    <ui:Label text="GUARD THE" class="kicker" />
+                    <ui:Label text="RELIC" name="title" />
+                    <ui:Button name="start" class="primary" text="CHOOSE LEVEL" />
+                    <ui:Button name="sound" />
+                </ui:VisualElement>
+                <ui:VisualElement name="armory" class="panel">
+                    <ui:Label text="Permanent upgrades" class="heading"/>
+                    <ui:Label name="wallet" class="gold" />
+                    <ui:VisualElement name="upgrades" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="select" class="full">
+                <ui:Label text="Choose your battlefield" class="heading" />
+                <ui:ScrollView name="maps" mode="Horizontal" />
+                <ui:Button name="back" text="Back to camp" />
+            </ui:VisualElement>
+            <ui:VisualElement name="match" class="full">
+                <ui:VisualElement name="relic" picking-mode="Ignore" />
+                <ui:VisualElement name="nodes" class="full" picking-mode="Ignore" />
+                <ui:VisualElement name="actors" class="full" picking-mode="Ignore" />
+                <ui:VisualElement name="bar" class="row">
+                    <ui:Label name="place" />
+                    <ui:VisualElement name="meter"><ui:VisualElement name="hp" /><ui:Label name="hpText" /></ui:VisualElement>
+                    <ui:Label name="wave" />
+                    <ui:VisualElement name="purse" class="row"><ui:VisualElement name="coin"/><ui:Label name="gold" class="gold"/></ui:VisualElement>
+                    <ui:Button name="reinforce" text="+ Lv.2   /   Mock ad" />
+                </ui:VisualElement>
+                <ui:VisualElement name="dock" class="row">
+                    <ui:VisualElement name="shop" class="row" />
+                    <ui:Button name="breath">
+                        <ui:VisualElement name="dragon" picking-mode="Ignore" />
+                        <ui:VisualElement name="breathText">
+                            <ui:Label text="Dragon Breath" />
+                            <ui:VisualElement name="fuel"><ui:VisualElement name="charge" /></ui:VisualElement>
+                            <ui:Label name="percent" />
+                        </ui:VisualElement>
+                    </ui:Button>
+                </ui:VisualElement>
+                <ui:Label name="hint" picking-mode="Ignore" />
+                <ui:VisualElement name="range" picking-mode="Ignore" />
+                <ui:VisualElement name="ghost" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="results" class="full">
+                <ui:VisualElement class="panel" name="summary">
+                    <ui:Label name="outcome" class="heading"/>
+                    <ui:Label name="rating" class="gold"/>
+                    <ui:Label name="earnings"/>
+                    <ui:Button name="double" text="Double reward  /  Mock ad" />
+                    <ui:Button name="revive" text="Revive at 50%  /  Mock ad" />
+                    <ui:Button name="next" class="primary" text="NEXT LEVEL" />
+                    <ui:Button name="retry" text="Play again" />
+                    <ui:Button name="home" text="Back to camp" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
