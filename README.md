@@ -16,6 +16,7 @@ Conquer the Realm is a real-time strategy game with five selectable levels. Send
 The first launch is ad-free. On a later launch, lose twice on the same map without winning it. A **Watch ad & retry** option appears on the defeat screen when a rewarded ad is ready. **Free Retry** and **Levels** remain available. Victories clear that map’s loss count. Reset clears all loss counts.
 
 - Free retry starts with 190 wood, 140 food and 80 gold. Completing the ad and closing it restarts the same map with 220 wood, 160 food and 80 gold. Verify the bonus survives a save and reload.
+- After a load failure, the game retries up to three times, waiting 5, 10 and 20 seconds between attempts. Requests pause while the defeat screen is hidden or the app lacks focus. Test by reconnecting before the next attempt, then verify that starting a new game cancels pending retries.
 - Test unavailable ads, dismissal without a reward, and backgrounding on each target device. Players should be able to retry free without receiving a bonus.
 - Completed rewards have a 15-minute cooldown and limits of two per app session and four per UTC day. Reset preserves these limits.
 - Android builds use the game's AdMob app ID. **Enable Development Build for testing.** Android builds with that option off request live rewarded ads, including internal builds. Android development builds and iOS use Google's [test ad units](https://developers.google.com/admob/unity/test-ads). Unity Editor uses the SDK placeholder. Review consent requirements before publishing.

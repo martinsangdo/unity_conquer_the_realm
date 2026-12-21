@@ -28,6 +28,7 @@ namespace LastCaravan
             }
             readyAd?.Destroy();
             readyAd=null;
+            nextChanceLoad=double.PositiveInfinity;
             EmpireRun=new Empire(level);
             levelPicker=false;
             pendingLevel=-1;

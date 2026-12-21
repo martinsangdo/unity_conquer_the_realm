@@ -31,6 +31,8 @@ namespace LastCaravan
         bool returningPlayer,initializingAds,adsInitialized,loadingAd,earnedBonus;
         int sessionRewards;
         double expiresAt,showDeadline;
+        double nextChanceLoad=double.PositiveInfinity;
+        int chanceRetries;
         static string LossKey(int level)=>ChanceKey+"loss."+level;
 
         void BeginChanceSession()
@@ -73,17 +75,33 @@ namespace LastCaravan
             int losses=EmpireRun.Won?0:Math.Min(2,PlayerPrefs.GetInt(key)+1);
             PlayerPrefs.SetInt(key,losses);
             PlayerPrefs.Save();
-            if(losses==2&&CanRequestChance())RequestChance();
+            if(losses==2&&CanRequestChance())
+            {
+                chanceRetries=0;
+                nextChanceLoad=0;
+            }
         }
 
         bool ChanceAvailable=>EmpireRun.Lost&&readyAd!=null&&
             Time.realtimeSinceStartupAsDouble<expiresAt&&readyAd.CanShowAd();
 
-        void RequestChance()
+        void ScheduleChanceRetry()
         {
-            if(initializingAds||loadingAd||ChanceAvailable)return;
-            readyAd?.Destroy();
-            readyAd=null;
+            // Back off for 5, 10 and 20 seconds, then leave Free Retry available.
+            if(chanceRetries<3)
+                nextChanceLoad=Time.realtimeSinceStartupAsDouble+(5 << chanceRetries++);
+        }
+
+        // Only pump requests while the defeat screen is visible. A new loss can
+        // queue its own request while an earlier run's callback is still pending.
+        void UpdateChanceLoad()
+        {
+            if(Time.realtimeSinceStartupAsDouble<nextChanceLoad||initializingAds||loadingAd||
+                !Application.isFocused)return;
+            nextChanceLoad=double.PositiveInfinity;
+            var run=EmpireRun;
+            if(!run.Lost||readyAd!=null||showingAd!=null||!CanRequestChance()||
+                PlayerPrefs.GetInt(LossKey(run.Level))<2)return;
             var main=SynchronizationContext.Current;
             try
             {
@@ -94,18 +112,19 @@ namespace LastCaravan
                         if(!this)return;
                         initializingAds=false;
                         adsInitialized=status!=null;
-                        if(adsInitialized&&EmpireRun.Lost&&PlayerPrefs.GetInt(LossKey(EmpireRun.Level))>=2)
-                            RequestChance();
+                        if(run!=EmpireRun)return;
+                        if(adsInitialized)nextChanceLoad=0;
+                        else ScheduleChanceRetry();
                     },null));
                     return;
                 }
                 loadingAd=true;
-                var run=EmpireRun;
                 RewardedAd.Load(RewardUnit,new AdRequest(),(ad,error)=>main.Post(_=>{
                     loadingAd=false;
                     if(!this||error!=null||ad==null||run!=EmpireRun)
                     {
                         ad?.Destroy();
+                        if(this&&run==EmpireRun)ScheduleChanceRetry();
                         return;
                     }
                     readyAd=ad;
@@ -115,6 +134,7 @@ namespace LastCaravan
             catch(Exception e)
             {
                 initializingAds=loadingAd=false;
+                ScheduleChanceRetry();
                 Debug.LogWarning("Second Chance unavailable: "+e.Message);
             }
         }

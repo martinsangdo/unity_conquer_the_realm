@@ -110,7 +110,9 @@ namespace LastCaravan
                 else if(!assigned&&r.Time<40)cue="Tap a group of trees to gather wood";
                 else if(assigned&&r.Time<30)cue="Tap a worker to build   •   Tap the hall to train";
                 else if(r.RaidIn<12)cue="Enemy raid gathering";
-                else if(r.Freed>0&&t<nextSiegeHintUntil)cue="Select Army, then tap Rival on the map";
+                else if(r.Freed>0&&t<nextSiegeHintUntil)cue=r.BossAlive
+                    ?$"{BossNames[r.Level]} guards Rival {Empire.KingdomCount}   •   Select Army"
+                    :"Select Army, then tap Rival on the map";
             }
             if(cue==null&&selection.Count==0&&estate==null&&r.Time>=30&&r.Time<46)
                 cue="Drag to pan   •   Hold, then drag to select troops";
@@ -357,7 +359,9 @@ namespace LastCaravan
             Line(a,top,3,cream);Line(top,btm,3,cream);Line(btm,bottom,3,cream);Line(bottom,a,3,cream);
             Text("Paths to victory",1346,188,43,gold);
             Text($"Liberated  {r.Freed}/{Empire.KingdomCount} kingdoms",1346,266,32);
-            Text(r.BossAlive?"Defeat "+BossNames[r.Level]+" first":"Select Army, then tap Rival",1346,307,27,jade);
+            string siegeGoal=r.Freed<Empire.KingdomCount-1?$"Boss guards Rival {Empire.KingdomCount}":
+                r.BossAlive?"Defeat "+BossNames[r.Level]+" first":"Destroy the final capital";
+            Text(siegeGoal,1346,307,27,jade);
             Text("Grow 5 prosperous towns",1346,375,32);
             Text("Town radius 1,650",1346,414,28,jade);
             Text("Defend a monument",1346,505,32);

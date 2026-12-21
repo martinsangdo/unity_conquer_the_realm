@@ -7,11 +7,20 @@ namespace LastCaravan
     {
         const int Cell=400,Cols=40,Rows=25;
         readonly Entity[] cells=new Entity[Cols*Rows];
+        readonly Node[] resources=new Node[Cols*Rows];
         float nextRaid=125,nextThink;
         int raids;
         void Index()
         {
             System.Array.Clear(cells,0,cells.Length);
+            System.Array.Clear(resources,0,resources.Length);
+            foreach(var n in Nodes)
+            {
+                if(n.Remaining<=0||n.Wildlife!=Catch.None||n.isMeat||n.farm!=null)continue;
+                int id=(int)n.Pos.x/Cell+Cols*((int)n.Pos.y/Cell);
+                n.next=resources[id];
+                resources[id]=n;
+            }
             foreach(var u in Units)Insert(u);
             foreach(var b in Buildings)Insert(b);
         }
@@ -65,7 +74,7 @@ namespace LastCaravan
             if(push.sqrMagnitude>.001f)
             {
                 var next=pos+Vector2.ClampMagnitude(push*.37f,5);
-                if(Map.Walkable(next))u.Pos=next;
+                if(Map.Walkable(next)&&!Blocked(pos,next,out _,out _))u.Pos=next;
             }
         }
         public bool Attack(Unit u,Entity target)

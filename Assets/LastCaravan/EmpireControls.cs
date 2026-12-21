@@ -77,6 +77,7 @@ namespace LastCaravan
                 else if(placing.HasValue||buildingMenu||estate!=null||selection.Count>0)ClearOrder();
                 else atlasOpen=true;
             }
+            if(r.Lost)UpdateChanceLoad();
             if(EmpireEnded||atlasOpen||empireScale<=0)return;
             t+=Time.deltaTime;
             if(buildingMenu)return;

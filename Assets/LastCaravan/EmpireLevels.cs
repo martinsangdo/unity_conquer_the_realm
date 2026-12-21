@@ -69,7 +69,8 @@ namespace LastCaravan
                 Button("Replace",1030,568,360,true);
                 return;
             }
-            Text("Choose a level",800,93,60,gold);
+            Text("Choose a level",800,66,56,gold);
+            Text($"Each boss guards the third capital (Rival {Empire.KingdomCount})",800,126,29,jade);
             if(atlasOpen||EmpireEnded){Plate(1320,93,230,86);Text("Back",1320,93,38);}
             for(int i=0;i<LevelNames.Length;i++)
             {

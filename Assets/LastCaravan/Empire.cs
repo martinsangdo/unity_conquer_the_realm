@@ -29,6 +29,7 @@ namespace LastCaravan
             // Render history is local to the last simulated step, never saved.
             internal Vector2? previousPos;
             internal float previousGait;
+            internal float detourSide,detourUntil;
             public Vector2 Destination;
             public Entity Target;
             public Node Source;
@@ -69,6 +70,7 @@ namespace LastCaravan
             public Vector2 Pos;
             public Resource Kind;
             public int Remaining;
+            internal Node next;
             internal Building farm;
             internal bool isMeat;
             internal bool Fruit=>Kind==Resource.Food && Wildlife==Catch.None && !isMeat;
@@ -293,6 +295,7 @@ namespace LastCaravan
             u.Fleeing=false;
             u.refuge=null;
             u.Task=job;
+            u.detourUntil=0;
             u.Target=target;
             u.Source=null;
             u.reroute=0;
@@ -381,7 +384,7 @@ namespace LastCaravan
                     Walk(u,Map.Snap(u.Pos+(away==Vector2.zero?Vector2.right:away.normalized)*300));
                 }
             }
-            else if(Dist(u.Pos,u.refuge.Pos)>Radius(u.refuge.Kind))Walk(u,u.refuge.Pos);
+            else if(Dist(u.Pos,u.refuge.Pos)>Radius(u.refuge.Kind)+.1f)Walk(u,u.refuge.Pos);
             else
             {
                 u.Fleeing=false;
@@ -407,6 +410,44 @@ namespace LastCaravan
             }
         }
 
+        // Sweep each step, allowing units caught in new construction or an old
+        // save to leave a footprint. Use the same spatial index as troop spacing.
+        static bool Enters(Vector2 from,Vector2 to,Vector2 center,float radius)
+        {
+            var delta=to-from;
+            var offset=center-from;
+            float projection=Vector2.Dot(offset,delta);
+            if(projection<=0)return false;
+            var nearest=offset-delta*Min(1,projection/delta.sqrMagnitude);
+            return nearest.sqrMagnitude<radius*radius;
+        }
+
+        bool Blocked(Vector2 from,Vector2 to,out Vector2 center,out float radius)
+        {
+            const int margin=128; // largest structure plus one simulation step
+            int left=Max(0,(int)(from.x-margin)/Cell),right=Min(Cols-1,(int)(from.x+margin)/Cell);
+            int top=Max(0,(int)(from.y-margin)/Cell),bottom=Min(Rows-1,(int)(from.y+margin)/Cell);
+            for(int y=top;y<=bottom;y++)
+            for(int x=left;x<=right;x++)
+            {
+                int id=y*Cols+x;
+                for(var n=resources[id];n!=null;n=n.next)
+                {
+                    radius=n.Kind==Resource.Gold?72:46;
+                    if(n.Remaining>0&&Enters(from,to,n.Pos,radius)){center=n.Pos;return true;}
+                }
+                for(var e=cells[id];e!=null;e=e.next)
+                {
+                    if(e is not Building b||!b.Active||b.Kind==Site.Farm)continue;
+                    radius=Radius(b.Kind);
+                    if(Enters(from,to,b.Pos,radius)){center=b.Pos;return true;}
+                }
+            }
+            center=default;
+            radius=0;
+            return false;
+        }
+
         void Walk(Unit u,Vector2 goal)
         {
             if(u.reroute<=Time || Dist(u.Pos,u.waypoint)<1)
@@ -419,6 +460,38 @@ namespace LastCaravan
             if(IsSpecial(u))speed=Level switch {1=>295,3=>110,_=>speed};
             if(WeatherActive&&(u.Pos-WeatherCenter).sqrMagnitude<WeatherRadius*WeatherRadius)speed*=.9f;
             var p=Vector2.MoveTowards(u.Pos,u.waypoint,speed*Fixed);
+            if(Blocked(u.Pos,p,out var center,out float radius))
+            {
+                // Approach an interaction point at the rim, otherwise slide
+                // along the tangent on the side nearer the route.
+                var normal=(u.Pos-center).normalized;
+                if((goal-center).sqrMagnitude<=radius*radius)
+                {
+                    if(u.Task==Job.Move)u.Destination=u.Pos;
+                    p=center+normal*(radius+.01f);
+                    if(Dist(u.Pos,center)<=radius+.01f)return;
+                }
+                else
+                {
+                    // Keep circling in the same direction across overlapping footprints.
+                    var tangent=new Vector2(-normal.y,normal.x);
+                    if(Time>=u.detourUntil)
+                        u.detourSide=Vector2.Dot(tangent,u.waypoint-center)<0?-1:1;
+                    u.detourUntil=Time+.35f;
+                    p=u.Pos+normal*.01f+tangent*(u.detourSide*speed*Fixed);
+                    if(Blocked(u.Pos,p,out var adjacent,out _))
+                    {
+                        var outward=(u.Pos-adjacent).normalized;
+                        p=u.Pos+outward*.01f+new Vector2(-outward.y,outward.x)*(u.detourSide*speed*Fixed);
+                    }
+                    if(!Map.Walkable(p)||Blocked(u.Pos,p,out _,out _))
+                    {
+                        u.detourSide=-u.detourSide;
+                        p=u.Pos+normal*.01f+tangent*(u.detourSide*speed*Fixed);
+                    }
+                }
+                if(Blocked(u.Pos,p,out _,out _))return;
+            }
             // Formation separation may have pushed a soldier off its cached approach.
             if(!Map.Legacy&&!Map.Walkable(p)){u.reroute=0;return;}
             u.Moving=p!=u.Pos;
