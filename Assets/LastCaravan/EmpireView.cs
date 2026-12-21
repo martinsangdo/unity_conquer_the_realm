@@ -44,7 +44,7 @@ namespace LastCaravan
             field.ClearFog();field.Reveal(EmpireRun);
             if(restore)RestoreEmpire();
             EmpireRun.DeathVisible=field.Visible;
-            BeginAudio();
+            if(studioSplash==null)BeginAudio();
         }
 
         static float SizeOf(Site s)=>s switch{
@@ -142,7 +142,7 @@ namespace LastCaravan
 
         void OnPostRender()
         {
-            if(EmpireRun==null||empireScale<=0)return;
+            if(studioSplash!=null||EmpireRun==null||empireScale<=0)return;
             var viewport=map.View;
             if(atlasOpen&&!EmpireEnded){DrawOverview();field.Flush(viewport);return;}
             var r=EmpireRun;

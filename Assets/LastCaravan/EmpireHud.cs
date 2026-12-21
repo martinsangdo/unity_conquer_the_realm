@@ -9,8 +9,8 @@ namespace LastCaravan
     public partial class CaravanGame
     {
         static readonly Rect HudFrame=new(0,0,1600,900);
-        const float HudTopEdge=88, OrderBarY=830, OrderBarHeight=122;
-        const float OrderBarTop=OrderBarY-OrderBarHeight/2, ArmyActionsY=708;
+        const float HudTopEdge=88, OrderBarHeight=100, OrderBarY=891-OrderBarHeight/2;
+        const float OrderBarTop=OrderBarY-OrderBarHeight/2, ArmyActionsY=OrderBarTop-54;
         static readonly Rect overviewRect=new(50,175,1040,650);
         static readonly string[] siteNames={"Town Hall","House","Farm","Lumber mill","Gold mine","Barracks","Archery","Watchtower","Blacksmith","Castle","Academy","Market","Monument"};
         static readonly string[] siteUse={"Trade + link towns","6 more people","Produce food","Boost timber","Boost gold","Train + upgrade","Archers","Defend","Weapons","Elites + heroes","Mages + healers","Exchange","Hold for 120s"};
@@ -111,9 +111,9 @@ namespace LastCaravan
             }
             if(ShowSiegeOrder&&r.SiegeReady())
             {
-                Plate(1380,OrderBarY,292,90,true,35);
-                Text("Attack Rival",1380,OrderBarY-18,31);
-                Text("2 stay home",1380,OrderBarY+18,24,cream);
+                Plate(1380,OrderBarY,274,76,true,30);
+                Text("Attack Rival",1380,OrderBarY-16,31);
+                Text("2 stay home",1380,OrderBarY+16,24,cream);
             }
             EmpireWarnings();
         }
@@ -226,7 +226,7 @@ namespace LastCaravan
         void OrdersHud()
         {
             Box(800,OrderBarY,1580,OrderBarHeight,new Color(.04f,.09f,.18f,.94f),34);
-            Plate(1450,OrderBarY,210,84);Text(trading?"Back":"Cancel",1450,OrderBarY,34);
+            Plate(1450,OrderBarY,196,72);Text(trading?"Back":"Cancel",1450,OrderBarY,34);
             if(placing.HasValue)
             {
                 var p=map.Unproject(pointer);
@@ -248,16 +248,16 @@ namespace LastCaravan
             else if(selection.Count==1&&Labor!=null&&Labor.Task==Empire.Job.Gather&&Labor.Source!=null&&Labor.Source.Wildlife!=Empire.Catch.None)
                 label=Labor.Source.Wildlife==Empire.Catch.Fish?"Fishing   •   "+Labor.Source.Remaining+" food left":"Hunting   •   "+Labor.Source.Wildlife;
             else label=selection.Count==1?selection[0].Kind+"    •    "+selection[0].Task:selection.Count+" units selected";
-            Box(802,733,632,51,navy,22);Text(label,802,732,28);
+            Box(802,OrderBarTop-36,632,51,navy,22);Text(label,802,OrderBarTop-37,28);
             for(int i=0;i<4;i++)
             {
                 var option=ChoiceAt(i);
                 if(option.action==Action.None)continue;
                 float x=200+i*313;
                 bool blocked=option.action==Action.Blocked;
-                Plate(x,OrderBarY,270,88,i==0&&!blocked);
-                Text(option.label,x,OrderBarY-18,30,blocked?Color.gray:cream);
-                Text(option.info,x,OrderBarY+18,24,blocked?gold:cream);
+                Plate(x,OrderBarY,256,76,i==0&&!blocked);
+                Text(option.label,x,OrderBarY-16,30,blocked?Color.gray:cream);
+                Text(option.info,x,OrderBarY+16,24,blocked?gold:cream);
             }
         }
 
@@ -269,10 +269,8 @@ namespace LastCaravan
             Plate(65,65,90,90);Text(">",65,64,50);
             Text("Emerald Valley",292,56,35,gold);
             Text("Paused",292,100,31,cream);
-            Plate(SoundX,VolumeY,SoundWidth,87,soundEnabled);
-            Text(soundEnabled?"Sound On":"Sound Off",SoundX,VolumeY,39);
-            VolumeRow("Music",MusicX,musicLevel);
-            VolumeRow("Effects",EffectsX,effectsLevel);
+            Plate(SoundX,SoundY,SoundWidth,87,soundEnabled);
+            Text(soundEnabled?"Sound On":"Sound Off",SoundX,SoundY,39);
             foreach(var b in r.Buildings)
             {
                 if(b.Enemy&&!b.Capital&&!field.Visible(b.Pos))continue;

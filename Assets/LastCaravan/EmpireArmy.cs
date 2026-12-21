@@ -74,24 +74,24 @@ namespace LastCaravan
             CountArmy();
             if(!armyPanel)
             {
-                Plate(184,ArmyButtonY,278,92,armyCounts[0]>0);
-                Text($"Army ({armyCounts[0]})",184,ArmyButtonY,35);
+                Plate(184,ArmyButtonY,252,76,armyCounts[0]>0);
+                Text($"Army ({armyCounts[0]})",184,ArmyButtonY,32);
                 return;
             }
             Box(800,OrderBarY,1596,OrderBarHeight,navy,25);
             Box(800,ArmyActionsY,560,63,navy,26);
             Text($"{selection.Count} selected",800,ArmyActionsY,32,selectionGreen);
-            Plate(148,ArmyActionsY,214,82);Text("Stop",148,ArmyActionsY,32);
-            Plate(1452,ArmyActionsY,214,82);Text("Cancel",1452,ArmyActionsY,32);
+            Plate(148,ArmyActionsY,196,72);Text("Stop",148,ArmyActionsY,32);
+            Plate(1452,ArmyActionsY,196,72);Text("Cancel",1452,ArmyActionsY,32);
             for(int i=0;i<armyCounts.Length;i++)
             {
                 float x=ArmySlotX(i);
                 bool active=i==0?!armyFilter.HasValue:armyFilter==armyRoles[i-1];
                 var color=armyCounts[i]==0?Color.gray:active?selectionGreen:cream;
-                if(i>0)Box(x-90,OrderBarY,3,80,blue);
-                if(active)Box(x,OrderBarY+48,116,5,selectionGreen);
-                Text(armyLabels[i],x,OrderBarY-20,27,color);
-                Text(armyCounts[i].ToString(),x,OrderBarY+18,31,color);
+                if(i>0)Box(x-90,OrderBarY,3,68,blue);
+                if(active)Box(x,OrderBarY+41,116,5,selectionGreen);
+                Text(armyLabels[i],x,OrderBarY-17,27,color);
+                Text(armyCounts[i].ToString(),x,OrderBarY+15,31,color);
             }
         }
 
@@ -99,12 +99,12 @@ namespace LastCaravan
         {
             if(!armyPanel)
             {
-                if(!Near(p,184,ArmyButtonY,308,108))return false;
+                if(!Near(p,184,ArmyButtonY,288,OrderBarHeight))return false;
                 SelectArmy();
                 return true;
             }
-            if(Near(p,148,ArmyActionsY,250,104)){ContextOrder(1);return true;}
-            if(Near(p,1452,ArmyActionsY,250,104)){ClearOrder();return true;}
+            if(Near(p,148,ArmyActionsY,240,96)){ContextOrder(1);return true;}
+            if(Near(p,1452,ArmyActionsY,240,96)){ClearOrder();return true;}
             if(Near(p,800,ArmyActionsY,620,74))return true;
             if(p.y<OrderBarTop)return false;
             int slot=Mathf.Clamp(Mathf.FloorToInt((p.x+10)/180),0,armyRoles.Length);

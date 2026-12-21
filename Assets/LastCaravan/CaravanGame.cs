@@ -8,6 +8,8 @@ namespace LastCaravan
         [SerializeField] Font displayFont;
         [SerializeField] bool legacyCaravan;
         [SerializeField] bool legacyRescue;
+        Texture2D studioSplash;
+        double splashEndsAt;
         public Journey Run { get; private set; }
         public int Bank { get; private set; }
         public int Training { get; private set; }
@@ -31,7 +33,15 @@ namespace LastCaravan
         void Awake()
         {
             Application.targetFrameRate=60;
-            if(!legacyRescue&&!legacyCaravan){StartEmpire(true);return;}
+            if(!legacyRescue&&!legacyCaravan)
+            {
+#if UNITY_EDITOR
+                if(Testing){StartEmpire(true);return;}
+#endif
+                studioSplash=Resources.Load<Texture2D>("Convoy/StudioSplash");
+                if(studioSplash==null)StartEmpire(true);
+                return;
+            }
             LoadArt();
             map=new CaravanMap();
             if(!legacyCaravan){BeginKingdom();return;}
@@ -95,6 +105,17 @@ namespace LastCaravan
 
         void Update()
         {
+            if(studioSplash!=null)
+            {
+                if(splashEndsAt==0)return;
+                // Prepare the map behind the splash without ticking the simulation.
+                if(EmpireRun==null)StartEmpire(true);
+                if(Time.realtimeSinceStartupAsDouble<splashEndsAt)return;
+                Resources.UnloadAsset(studioSplash);
+                studioSplash=null;
+                BeginAudio();
+                return;
+            }
 #if UNITY_ANDROID && !UNITY_EDITOR
             if(Input.GetKeyDown(KeyCode.Escape))
             {
@@ -285,6 +306,16 @@ namespace LastCaravan
 
         void OnGUI()
         {
+            if(studioSplash!=null)
+            {
+                if(Event.current.type!=EventType.Repaint)return;
+                float side=Min(Screen.width,Screen.height)*.55f;
+                GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect((Screen.width-side)/2,(Screen.height-side)/2,side,side),studioSplash);
+                // Count from the first painted frame, excluding initial scene loading.
+                if(splashEndsAt==0)splashEndsAt=Time.realtimeSinceStartupAsDouble+1.0;
+                return;
+            }
             if(EmpireRun!=null)
             {
                 if(empireScale>0)EmpireGUI(Event.current,empireScale,empireOrigin);

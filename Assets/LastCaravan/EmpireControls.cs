@@ -83,7 +83,6 @@ namespace LastCaravan
             }
             if(EmpireEnded)
             {
-                PlayScore(r.Won?victory:defeat,false);
                 SaveEmpire();
             }
             for(int i=selection.Count-1;i>=0;i--)if(!selection[i].Active||selection[i].Sheltered)selection.RemoveAt(i);
@@ -201,8 +200,7 @@ namespace LastCaravan
             if(onHud&&p.x<117&&p.y<112){lastSoldier=null;atlasOpen=!atlasOpen;buildingMenu=false;return;}
             if(atlasOpen)
             {
-                if(Near(p,SoundX,VolumeY,SoundWidth,108)){ToggleSound();return;}
-                if(VolumeTap(p,true)||VolumeTap(p,false))return;
+                if(Near(p,SoundX,SoundY,SoundWidth,108)){ToggleSound();return;}
                 if(overviewRect.Contains(p))
                 {
                     var target=Vector2.Scale(p-overviewRect.position,new Vector2(16000/overviewRect.width,10000/overviewRect.height));
@@ -229,14 +227,14 @@ namespace LastCaravan
                 buildingMenu=false;return;
             }
             if(onHud&&p.y<HudTopEdge)return;
-            if(ShowSiegeOrder&&Near(p,1380,OrderBarY,320,104)&&r.SiegeReady(selection))
+            if(ShowSiegeOrder&&Near(p,1380,OrderBarY,310,OrderBarHeight)&&r.SiegeReady(selection))
             {
                 March(r.Rival.Pos,r.Rival);
                 return;
             }
             if(placing.HasValue)
             {
-                if(Near(p,1450,OrderBarY,245,108)){ClearOrder();return;}
+                if(Near(p,1450,OrderBarY,235,OrderBarHeight)){ClearOrder();return;}
                 Vector2 site=map.Unproject(p);
                 if(!field.Visible(site)){Notice("Scout this location first");return;}
                 if(r.Build(Labor,placing.Value,site)==null)Notice(r.Error);

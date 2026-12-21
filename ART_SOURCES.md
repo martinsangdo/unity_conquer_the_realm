@@ -45,3 +45,11 @@ Level 1 woodland.png — original transparent sprite sheet generated with the bu
 ### Empire unit animation
 
 The built-in image generator created the poses in `Assets/LastCaravan/Resources/Convoy/motion.png` using the project's human, Orc, adventurer, worker and wildlife sheets as references. The atlas contains 96 eight-frame clips in reading order. Each cell is 108 × 108 pixels with the ground six pixels above the bottom. Clips wrap across the 28 columns. See `EmpireArt.cs` for the clip indices and sizing of weapon poses. This atlas uses direct UVs and does not need BakeCaravan.
+
+### Conquer the Realm launcher
+
+The built-in image generator created the gold castle crown and the separate Android foreground and blue backdrop. Unity uses the opaque 1024 px master in `Assets/LastCaravan/Icons` for the default and iOS icons. The same folder contains the adaptive layers and the 96 px Android fallback used by `Editor/AndroidLauncherFallback.cs`. The 512 px export is `Builds/ConquerTheRealm-512.png`.
+
+### Studio splash
+
+`Assets/LastCaravan/Resources/Convoy/StudioSplash.png` is an unchanged copy of the supplied `splash_icon_512x512.png`. It appears only at startup, centered on white for one second. The game and launcher artwork remain separate.
