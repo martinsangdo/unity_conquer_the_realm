@@ -122,7 +122,7 @@ namespace LastCaravan
                 if(level!=0||legacy)
                 {
                     // Recreate decorative clearings from the original, unharvested map.
-                    EmpireRun=new Empire(level,legacy);
+                    EmpireRun=new Empire(level,legacy,restored.Capital.Pos==EmpireMap.Home);
                     SeedWoodland();
                 }
                 RestoreWildlife(restored);

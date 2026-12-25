@@ -30,11 +30,25 @@ namespace LastCaravan
             e.next=cells[id];
             cells[id]=e;
         }
-        Entity Closest(Entity source,float range,bool heal=false,bool threatsOnly=false,Vector2? origin=null)
+        const float CinderRadius=210;
+        // Only evaluate splash when a mage can fire. Match the exclusions in Combat.
+        int SplashTargets(Unit center)
+        {
+            int hits=0;
+            foreach(var other in Units)
+                if(other.Active&&!other.Enemy&&!other.Sheltered&&other.Kind!=Role.Beast&&
+                    (other.Pos-center.Pos).sqrMagnitude<CinderRadius*CinderRadius)hits++;
+            return hits;
+        }
+
+        Entity Closest(Entity source,float range,bool heal=false,bool threatsOnly=false,Vector2? origin=null,
+            bool prioritizeThreats=false,float focusRange=0,bool splash=false)
         {
             Entity result=null;
             Vector2 p=origin??source.Pos;
-            float best=range*range;
+            float limit=range*range,best=limit;
+            int bestHits=0;
+            float bestHP=float.MaxValue;
             int left=Max(0,(int)(p.x-range)/Cell), right=Min(Cols-1,(int)(p.x+range)/Cell);
             int top=Max(0,(int)(p.y-range)/Cell),bottom=Min(Rows-1,(int)(p.y+range)/Cell);
             for(int row=top;row<=bottom;row++)
@@ -43,11 +57,24 @@ namespace LastCaravan
             {
                 if(!e.Active || e==source || (source.Enemy==e.Enemy)!=heal)continue;
                 if(e is Unit u && (u.Sheltered||u.Kind==Role.Beast))continue;
-                if(threatsOnly && (e is not Unit troop || troop.Kind==Role.Healer ||
-                    (troop.Kind==Role.Worker && troop.Task!=Job.Attack)))continue;
+                bool threat=(threatsOnly||prioritizeThreats)&&e is Unit troop&&troop.Kind!=Role.Healer&&
+                    (troop.Kind!=Role.Worker||troop.Task==Job.Attack);
+                if(threatsOnly&&!threat)continue;
                 if(heal && (!(e is Unit)||e.HP>=e.MaxHP))continue;
                 float dist=(e.Pos-p).sqrMagnitude;
-                if(dist>=best)continue;
+                if(dist>=limit)continue;
+                // For ranged rivals, prefer a shot now over pursuing a distant unit.
+                // Break ties by remaining health, then distance.
+                int hits=threat?1:0;
+                float hp=float.MaxValue;
+                if(threat&&focusRange>0&&dist<=focusRange*focusRange)
+                {
+                    hits+=splash?SplashTargets((Unit)e):1;
+                    hp=e.HP;
+                }
+                if(hits<bestHits||hits==bestHits&&(hp>bestHP||hp==bestHP&&dist>=best))continue;
+                bestHits=hits;
+                bestHP=hp;
                 best=dist;
                 result=e;
             }
@@ -133,7 +160,14 @@ namespace LastCaravan
             if(u.Target!=null&&(!u.Target.Active||u.Target is Unit {Sheltered:true}))Order(u,Job.Idle);
             if(u.Task==Job.Idle&&!beast&&u.Kind!=Role.Worker)
             {
-                u.Target=Closest(u,u.Kind==Role.Scout?58:longRange?520:465,healer);
+                float sight=u.Kind==Role.Scout?58:longRange?520:465;
+                if(Level>=1&&u.Enemy&&!healer)
+                {
+                    float focus=Level>=2&&(u.Kind==Role.Archer||u.Kind==Role.Mage)?(longRange?520:360):0;
+                    u.Target=Closest(u,sight,prioritizeThreats:true,focusRange:focus,
+                        splash:Level==4&&u.Kind==Role.Mage&&Time>=u.reload);
+                }
+                else u.Target=Closest(u,sight,healer);
                 if(!healer&&u.raider&&u.Target==null)u.Target=Capital;
             }
             // Keep the hall as the saved order so a siege resumes when its guard falls.
@@ -190,7 +224,7 @@ namespace LastCaravan
             Damage(aim,power,u);
             if(u.Kind==Role.Mage)
                 foreach(var other in Units)
-                    if(aim!=other&&!other.Sheltered&&other.Active&&other.Enemy!=u.Enemy&&other.Kind!=Role.Beast&&Dist(aim.Pos,other.Pos)<(IsSpecial(u)?210:120))
+                    if(aim!=other&&!other.Sheltered&&other.Active&&other.Enemy!=u.Enemy&&other.Kind!=Role.Beast&&Dist(aim.Pos,other.Pos)<(IsSpecial(u)?CinderRadius:120))
                         Damage(other,power*.5f);
         }
 
@@ -278,7 +312,7 @@ namespace LastCaravan
         Vector2 NextCapital()
         {
             // Leave room for the AI's construction plots if the player has already expanded here.
-            Vector2 center=Freed==1?new Vector2(13800,7700):new Vector2(3300,2000);
+            Vector2 center=Freed==1?Map.Second:Map.Final;
             Vector2 best=center;
             float clearance=0;
             for(int ring=0;ring<=6;ring++)
@@ -464,6 +498,12 @@ namespace LastCaravan
                     Upgrade(true);
             }
             if(Time<nextRaid)return;
+            // Keep the garrison home during a siege without consuming a raid.
+            if(Level>=3&&Closest(Rival,800,threatsOnly:true)!=null)
+            {
+                nextRaid=Time+5;
+                return;
+            }
             nextRaid=Time+Max(54,92-6*raids);
             DispatchRaid();
         }

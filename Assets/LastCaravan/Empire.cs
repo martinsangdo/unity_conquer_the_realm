@@ -161,13 +161,13 @@ namespace LastCaravan
 
         public readonly int Level;
         public readonly EmpireMap Map;
-        public Empire(int level=0,bool legacy=false)
+        public Empire(int level=0,bool legacy=false,bool originalLayout=false)
         {
-            Map=new EmpireMap(level,legacy);
+            Map=new EmpireMap(level,legacy,originalLayout);
             Level=level;
-            Capital=Base(EmpireMap.Home,false);
-            Rival=Base(EmpireMap.Rival,true);
-            Scout=Soldier(Role.Scout,Capital.Pos+new Vector2(0,210),false);
+            Capital=Base(Map.Start,false);
+            Rival=Base(Map.First,true);
+            Scout=Soldier(Role.Scout,Capital.Pos+HomeOffset(0,210),false);
             StartSettlement(Capital);
             StartSettlement(Rival);
             if(Level!=0)Soldier(SpecialRole,Rival.Pos+new Vector2(-215,-100),true);
@@ -223,7 +223,7 @@ namespace LastCaravan
             }
             // Append after existing deposits to preserve the starting worker assignments.
             int endStand=Nodes.Count;
-            Deposit(Resource.Wood,Capital.Pos+new Vector2(-180,-75),650);
+            Deposit(Resource.Wood,Capital.Pos+HomeOffset(-180,-75),650);
             for(int i=firstStand;i<endStand;i++)
             {
                 float angle=(float)roll.NextDouble()*2*PI;
@@ -232,21 +232,24 @@ namespace LastCaravan
             }
             Supply();
         }
+        internal Vector2 HomeOffset(float x,float y)=>Map.SettlementOffset(x,y);
+
         void StartSettlement(Building hall)
         {
             bool ai=hall.Enemy;
             Vector2 h=hall.Pos;
-            float sign=ai?-1:1;
+            // Rival construction plots retain their original orientation.
+            Vector2 Offset(float x,float y)=>ai?new Vector2(-x,-y):HomeOffset(x,y);
             int first=Nodes.Count;
-            Deposit(Resource.Wood,h+new Vector2(-440,0)*sign,3600);
-            Deposit(Resource.Food,h+new Vector2(410,105)*sign,2400);
-            Deposit(Resource.Gold,h+new Vector2(395,-145)*sign,1000);
-            Deposit(Resource.Gold,h+new Vector2(-65,-235)*sign,1000);
-            Deposit(Resource.Gold,h+new Vector2(175,250)*sign,1000);
+            Deposit(Resource.Wood,h+Offset(-440,0),3600);
+            Deposit(Resource.Food,h+Offset(410,105),2400);
+            Deposit(Resource.Gold,h+Offset(395,-145),1000);
+            Deposit(Resource.Gold,h+Offset(-65,-235),1000);
+            Deposit(Resource.Gold,h+Offset(175,250),1000);
             for(int n=0;n<3;n++)
             {
                 var offset=n==0?new Vector2(-180,100):n==1?new Vector2(185,95):new Vector2(156,-120);
-                Unit u=Soldier(Role.Worker,h+offset*sign,ai);
+                Unit u=Soldier(Role.Worker,h+Offset(offset.x,offset.y),ai);
                 if(ai&&u!=null)Collect(u,Nodes[first+n]);
             }
         }

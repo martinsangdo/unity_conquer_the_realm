@@ -10,6 +10,11 @@ namespace LastCaravan
         public const int Width=16000, Height=10000;
         public const float West=7800, East=8200, Deck=124;
         public static readonly Vector2 Home=new(2200,7700), Rival=new(13800,2300);
+        // Original coordinates are also the signature of pre-layout saves.
+        public readonly Vector2 Start, First, Second, Final;
+        readonly Vector2 facing;
+        public Vector2 SettlementOffset(float x,float y)=>
+            new(x*facing.x-y*facing.y,x*facing.y+y*facing.x);
         public readonly bool Legacy, Horizontal;
         public readonly struct Barrier
         {
@@ -27,10 +32,19 @@ namespace LastCaravan
         public Vector3 Bridges=>Bands[0].Lanes;
         public float Bridge(float y)=>Bands[0].Nearest(y);
         public Vector2 Local(Vector2 p)=>Horizontal?new Vector2(p.y,p.x):p;
-        public EmpireMap(int level,bool legacy=false)
+        public EmpireMap(int level,bool legacy=false,bool originalLayout=false)
         {
             Legacy=legacy;
             Horizontal=!legacy&&level==3;
+            // Home, three successive rivals, and the orientation of the home village.
+            (Start,First,Second,Final,facing)=(legacy||originalLayout?0:level) switch
+            {
+                1=>(new Vector2(2450,2750),new Vector2(13400,7600),new Vector2(8000,1800),new Vector2(13750,1950),Vector2.left),
+                2=>(new Vector2(13900,4050),new Vector2(1850,7750),new Vector2(2450,2200),new Vector2(7750,5150),new Vector2(.8f,-.6f)),
+                3=>(new Vector2(10700,1800),new Vector2(2600,7100),new Vector2(13150,8100),new Vector2(8000,6800),new Vector2(-.8f,.6f)),
+                4=>(new Vector2(2250,5250),new Vector2(13750,4750),new Vector2(9550,7900),new Vector2(14100,1900),new Vector2(.8f,.6f)),
+                _=>(Home,Rival,new Vector2(13800,7700),new Vector2(3300,2000),Vector2.right)
+            };
             Vector3 old=level switch
             {
                 0=>new(2050,5000,7950),1=>new(1100,3650,7300),2=>new(2850,6300,8900),

@@ -17,10 +17,10 @@ namespace LastCaravan
         {
             clearings.Clear();
             catches.Clear();
-            var home=EmpireMap.Home;
-            clearings.Add((home+new Vector2(-349,-169),Habitat.Pond,2));
-            clearings.Add((home+new Vector2(-425,154),Habitat.Deer,7));
-            clearings.Add((home+new Vector2(291,13),Habitat.Rabbit,4));
+            var home=EmpireRun.Capital.Pos;
+            clearings.Add((home+EmpireRun.HomeOffset(-349,-169),Habitat.Pond,2));
+            clearings.Add((home+EmpireRun.HomeOffset(-425,154),Habitat.Deer,7));
+            clearings.Add((home+EmpireRun.HomeOffset(291,13),Habitat.Rabbit,4));
             var random=new System.Random(8421+EmpireRun.Level*157);
             // Try the edge of each wood first, then fill the larger gaps between groves.
             foreach(var n in EmpireRun.Nodes)
