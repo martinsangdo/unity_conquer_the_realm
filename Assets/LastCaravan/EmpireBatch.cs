@@ -11,7 +11,7 @@ namespace LastCaravan
         readonly List<Vector3> points=new(8192), uv=new(8192);
         readonly List<Color32> colors=new(8192);
         readonly List<int> indices=new(12288);
-        readonly Texture2D turf, fog;
+        readonly Texture2D turf, fog, geography;
         const int W=160,H=100;
         readonly byte[] cells=new byte[W*H];
         public static readonly Rect Tile=new(0,0,1,1);
@@ -38,6 +38,11 @@ namespace LastCaravan
             mat.SetTexture("_Buildings",Buildings);
             mat.SetTexture("_Animals",run.Level==0?null:EmpireTexture.Load("Convoy/animals"+run.Level));
             var terrain=run.Map;
+            if(terrain.Shaped)
+            {
+                geography.SetPixels32(terrain.Surface);
+                geography.Apply(false,false);
+            }
             var bands=new Vector4[3];
             var passages=new Vector4[3];
             for(int i=0;i<terrain.Bands.Length;i++)
@@ -48,7 +53,7 @@ namespace LastCaravan
             }
             mat.SetVectorArray("_Bands",bands);
             mat.SetVectorArray("_Lanes",passages);
-            mat.SetVector("_Crossings",new Vector4(terrain.Horizontal?1:0,terrain.Legacy?1:0,0,run.Level));
+            mat.SetVector("_Crossings",new Vector4(terrain.Horizontal?1:0,terrain.Legacy?1:0,terrain.Shaped?1:0,run.Level));
         }
         public void SetWeather(Empire run)
         {
@@ -78,6 +83,9 @@ namespace LastCaravan
                 px[i]=new Color32(Noise(x,y,7),Noise(x,y,39),(byte)(seed>>24),255);
             }
             turf.SetPixels32(px);turf.Apply(true,true);mat.SetTexture("_Grass",turf);
+            geography=new Texture2D(EmpireMap.Cols,EmpireMap.Rows,TextureFormat.RGBA32,false,true)
+            {wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+            mat.SetTexture("_Geography",geography);
             fog=new Texture2D(W,H,TextureFormat.R8,false,true){wrapMode=TextureWrapMode.Clamp};
             mat.SetTexture("_Fog",fog);
         }
@@ -89,7 +97,7 @@ namespace LastCaravan
         }
         public void Dispose()
         {
-            Object.Destroy(turf);Object.Destroy(fog);Object.Destroy(mesh);Object.Destroy(mat);
+            Object.Destroy(geography);Object.Destroy(turf);Object.Destroy(fog);Object.Destroy(mesh);Object.Destroy(mat);
         }
         internal byte[] FogCells=>cells;
         public void ClearFog()=>System.Array.Clear(cells,0,cells.Length);

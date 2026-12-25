@@ -161,9 +161,9 @@ namespace LastCaravan
 
         public readonly int Level;
         public readonly EmpireMap Map;
-        public Empire(int level=0,bool legacy=false,bool originalLayout=false)
+        public Empire(int level=0,bool legacy=false,bool originalLayout=false,bool regional=false)
         {
-            Map=new EmpireMap(level,legacy,originalLayout);
+            Map=new EmpireMap(level,legacy,originalLayout,regional);
             Level=level;
             Capital=Base(Map.Start,false);
             Rival=Base(Map.First,true);
@@ -188,6 +188,14 @@ namespace LastCaravan
             // rich seams over the crossings, regardless of the number of barriers.
             for(int lane=0;lane<3;lane++)
             {
+                if(Map.Shaped)
+                {
+                    var crossing=Map.Crossings[lane*Map.Crossings.Length/3];
+                    var offset=Map.CrossingOffset(lane*Map.Crossings.Length/3);
+                    Deposit(Resource.Gold,Map.Inland(crossing-offset,180),1800);
+                    Deposit(Resource.Gold,Map.Inland(crossing+offset,180),1800);
+                    continue;
+                }
                 var band=Map.Bands[lane%Map.Bands.Length];
                 float y=band.Lanes[lane],x=band.HalfWidth+460;
                 Deposit(Resource.Gold,Map.Local(new Vector2(band.Center-x,y-370)),1800);
@@ -407,6 +415,7 @@ namespace LastCaravan
             get
             {
                 int cycle=Max(0,FloorToInt((Time-75)/75));
+                if(Map.Shaped)return Map.Crossings[cycle%Map.Crossings.Length];
                 var b=Map.Bands[cycle%Map.Bands.Length];
                 int lane=(1+cycle%Map.Bands.Length+cycle/Map.Bands.Length)%3;
                 return Map.Local(new Vector2(b.Center,b.Lanes[lane]));

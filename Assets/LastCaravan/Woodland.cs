@@ -173,23 +173,27 @@ namespace LastCaravan
         Rect SceneryUV(Scenery kind)=>sceneryUV[EmpireRun.Level*8+(int)kind];
         static int SceneryLayer(Scenery kind)=>(int)kind<(int)Scenery.Rock?15:11;
 
+        // Keep decorative red shrubs quieter than the Ember garrison and its markers.
+        Color32 SceneryTint(Scenery kind)=>EmpireRun.Level==4&&kind==Scenery.Shrub
+            ?new Color32(194,215,228,154):new Color32(255,255,255,255);
+
         // Wood, gold and fruit stay anchored at the existing gathering points.
         void SceneryProp(Scenery kind,Vector2 screen,float size)
         {
             var uv=SceneryUV(kind);
             float width=size*Zoom;
             float height=width*Clamp(uv.height/uv.width*SceneryAspect,.52f,1.2f);
-            DrawProp(screen,width,height,SceneryLayer(kind),uv,Color.white);
+            DrawProp(screen,width,height,SceneryLayer(kind),uv,SceneryTint(kind));
         }
 
         void Nature(Scenery kind,Vector2 p,float width,float height,bool flip=false)
         {
             var q=ScreenPoint(p);
-            field.Quad(q.x,q.y,width*Zoom,height*Zoom,SceneryLayer(kind),SceneryUV(kind),Color.white,flip);
+            field.Quad(q.x,q.y,width*Zoom,height*Zoom,SceneryLayer(kind),SceneryUV(kind),SceneryTint(kind),flip);
         }
 
         static readonly Color32[] coverShadows={
-            new(53,112,34,76),new(149,78,20,74),new(17,65,66,96),new(61,115,158,71),new(27,18,31,102)
+            new(53,112,34,76),new(149,78,20,74),new(40,92,85,64),new(61,115,158,71),new(42,56,76,60)
         };
 
         // Only visit the grid under the camera. Stable cell hashes keep scenery fixed when panning.

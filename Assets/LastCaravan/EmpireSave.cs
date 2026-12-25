@@ -9,7 +9,7 @@ namespace LastCaravan
     {
         // Original Emerald files start with a unit count. Later classic maps
         // use -1..-4. Keep those formats when continuing an existing campaign.
-        const int RegionalMapTag=-100;
+        const int RegionalMapTag=-100,ShapedMapTag=-200;
         static string EmpirePath=>Path.Combine(Application.persistentDataPath,"empire-v1.dat");
 
         void OnApplicationPause(bool suspended)
@@ -76,7 +76,8 @@ namespace LastCaravan
                 writer.Write(map.Zoom);
                 writer.Write(assigned);
                 writer.Write(field.FogCells);
-                if(!EmpireRun.Map.Legacy)writer.Write(RegionalMapTag-EmpireRun.Level);
+                if(EmpireRun.Map.Shaped)writer.Write(ShapedMapTag-EmpireRun.Level);
+                else if(!EmpireRun.Map.Legacy)writer.Write(RegionalMapTag-EmpireRun.Level);
                 else if(EmpireRun.Level!=0)writer.Write(-EmpireRun.Level);
                 EmpireRun.WriteState(writer);
                 writer.Flush();
@@ -113,16 +114,17 @@ namespace LastCaravan
                 var fog=reader.ReadBytes(field.FogCells.Length);
                 int marker=reader.ReadInt32();
                 bool legacy=marker>RegionalMapTag;
-                int level=!legacy?RegionalMapTag-marker:marker<0?-marker:0;
+                bool shaped=marker<=ShapedMapTag;
+                int level=shaped?ShapedMapTag-marker:!legacy?RegionalMapTag-marker:marker<0?-marker:0;
                 if(level>=LevelNames.Length)throw new InvalidDataException("Unknown level");
                 if(marker>=0)stream.Position-=sizeof(int);
-                var restored=new Empire(reader,level,legacy);
+                var restored=new Empire(reader,level,legacy,!shaped);
                 if(stream.Position!=size)throw new InvalidDataException();
 
-                if(level!=0||legacy)
+                if(level!=0||!shaped)
                 {
                     // Recreate decorative clearings from the original, unharvested map.
-                    EmpireRun=new Empire(level,legacy,restored.Capital.Pos==EmpireMap.Home);
+                    EmpireRun=new Empire(level,legacy,level!=0&&restored.Capital.Pos==EmpireMap.Home,!shaped);
                     SeedWoodland();
                 }
                 RestoreWildlife(restored);

@@ -126,7 +126,7 @@ namespace LastCaravan
             for(int i=0;i<count;i++)list.Add(new T());
         }
 
-        internal Empire(BinaryReader r,int level=0,bool legacy=false)
+        internal Empire(BinaryReader r,int level=0,bool legacy=false,bool regional=false)
         {
             Level=level;
             Allocate(Units,r.ReadInt32());
@@ -238,7 +238,7 @@ namespace LastCaravan
             }
             if(Capital==null||Rival==null||Capital==Rival||!Capital.Active||!Rival.Active)
                 throw new InvalidDataException("Missing capital");
-            Map=new EmpireMap(level,legacy,Capital.Pos==EmpireMap.Home);
+            Map=new EmpireMap(level,legacy,level!=0&&Capital.Pos==EmpireMap.Home,regional);
             if(Freed==KingdomCount-1)
             {
                 if(r.BaseStream.Position==r.BaseStream.Length)SpawnBoss();

@@ -13,7 +13,7 @@ namespace LastCaravan
             "Armored Iron Guards","Cinder Mages hit groups"
         };
         static readonly string[] TerrainHints={
-            "Wide bridges","Canyon trails","Twin rivers","Snow passes","Lava causeways"
+            "River bends","Open canyons","Island fords","Twin passes","Lava causeways"
         };
         static readonly string[] WorkPerks={
             "Woodcutting","Fruit picking","Fishing","Hunting","Gold mining"

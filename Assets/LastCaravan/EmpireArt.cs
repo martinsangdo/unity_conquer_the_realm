@@ -31,9 +31,9 @@ namespace LastCaravan
             int index=clip*8+frame;
             return new Rect(index%28/28f,1-(index/28+1)/28f,1/28f,1/28f);
         }
-        void Motion(int clip,int frame,Vector2 feet,float size,bool left,Color tint)
+        void Motion(int clip,int frame,Vector2 feet,float size,bool left,Color tint,bool rivalWorker=false)
         {
-            field.Quad(feet.x,feet.y-size*(48f/108),size,size,2,MotionUV(clip,frame),tint,left);
+            field.Quad(feet.x,feet.y-size*(48f/108),size,size,rivalWorker?22:2,MotionUV(clip,frame),tint,left);
         }
         static int FallClip(Empire.Unit u,int kind)
         {
@@ -239,7 +239,7 @@ namespace LastCaravan
                 DrawRegalia(u,clip,frame,p,size,tint);
                 return;
             }
-            Motion(clip,frame,p,size,wolf?u.Facing>0:u.Facing<0,tint);
+            Motion(clip,frame,p,size,wolf?u.Facing>0:u.Facing<0,tint,u.Enemy&&u.Kind==Role.Worker);
         }
 
         // Original pixel bounds in the 1536 x 1024 fortress atlas, in level order.
