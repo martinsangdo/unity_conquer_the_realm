@@ -18,7 +18,8 @@ namespace LastCaravan
     {
         const string ChanceKey=SaveKey+"secondChance.";
 #if UNITY_IOS && !UNITY_EDITOR
-        const string RewardUnit="ca-app-pub-3940256099942544/1712485313";
+        const string IosTestUnit="ca-app-pub-3940256099942544/1712485313";
+        static string RewardUnit=>Debug.isDebugBuild?IosTestUnit:"ca-app-pub-8762959223087619/8833181590";
 #else
         const string AndroidTestUnit="ca-app-pub-3940256099942544/5224354917";
 #if UNITY_ANDROID && !UNITY_EDITOR
