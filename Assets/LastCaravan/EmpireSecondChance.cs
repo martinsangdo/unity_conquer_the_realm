@@ -29,7 +29,6 @@ namespace LastCaravan
 #endif
         RewardedAd readyAd,showingAd;
         bool returningPlayer,initializingAds,adsInitialized,loadingAd,earnedBonus;
-        int sessionRewards;
         double expiresAt,showDeadline;
         double nextChanceLoad=double.PositiveInfinity;
         int chanceRetries;
@@ -38,6 +37,7 @@ namespace LastCaravan
         void BeginChanceSession()
         {
 #if UNITY_ANDROID || UNITY_IOS || UNITY_EDITOR
+            MigrateAdViews();
             returningPlayer=PlayerPrefs.HasKey(ChanceKey+"played");
             if(returningPlayer)return;
             PlayerPrefs.SetInt(ChanceKey+"played",1);
@@ -54,15 +54,49 @@ namespace LastCaravan
             PlayerPrefs.Save();
         }
 
-        static int Today=> (int)(DateTimeOffset.UtcNow.ToUnixTimeSeconds()/86400);
-        static int DailyRewards=>PlayerPrefs.GetInt(ChanceKey+"day")==Today?
-            PlayerPrefs.GetInt(ChanceKey+"count"):0;
+        const int MaxAdViews=4;
+        const long ViewWindowSeconds=24*60*60;
+        static string ViewKey(int slot)=>ChanceKey+"view."+slot;
+
+        static long ReadTimestamp(string key)
+        {
+            long.TryParse(PlayerPrefs.GetString(key,"0"),out long value);
+            return value;
+        }
+
+        // Older saves only know the latest reward time for the whole count.
+        static void MigrateAdViews()
+        {
+            string countKey=ChanceKey+"count";
+            if(!PlayerPrefs.HasKey(countKey))return;
+            int count=Math.Min(MaxAdViews,PlayerPrefs.GetInt(countKey));
+            string last=PlayerPrefs.GetString(ChanceKey+"last","0");
+            for(int i=0;i<count;i++)PlayerPrefs.SetString(ViewKey(i),last);
+            PlayerPrefs.DeleteKey(countKey);
+            PlayerPrefs.DeleteKey(ChanceKey+"day");
+            PlayerPrefs.Save();
+        }
+
+        static int AvailableViewSlot(long now)
+        {
+            for(int i=0;i<MaxAdViews;i++)
+                if(now-ReadTimestamp(ViewKey(i))>=ViewWindowSeconds)return i;
+            return -1;
+        }
+
+        static void RecordAdView(long openedAt)
+        {
+            int slot=AvailableViewSlot(openedAt);
+            if(slot<0)return;
+            PlayerPrefs.SetString(ViewKey(slot),openedAt.ToString());
+            PlayerPrefs.Save();
+        }
 
         bool CanRequestChance()
         {
-            if(!returningPlayer||sessionRewards>=2||DailyRewards>=4)return false;
-            long.TryParse(PlayerPrefs.GetString(ChanceKey+"last","0"),out long last);
-            return DateTimeOffset.UtcNow.ToUnixTimeSeconds()-last>=900;
+            if(!returningPlayer)return false;
+            long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            return now-ReadTimestamp(ChanceKey+"last")>=900&&AvailableViewSlot(now)>=0;
         }
 
         // Called once on the simulation tick that ends a run, never on repaint or save.
@@ -83,7 +117,7 @@ namespace LastCaravan
         }
 
         bool ChanceAvailable=>EmpireRun.Lost&&readyAd!=null&&
-            Time.realtimeSinceStartupAsDouble<expiresAt&&readyAd.CanShowAd();
+            Time.realtimeSinceStartupAsDouble<expiresAt&&readyAd.CanShowAd()&&CanRequestChance();
 
         void ScheduleChanceRetry()
         {
@@ -141,7 +175,7 @@ namespace LastCaravan
 
         void ShowChance()
         {
-            if(!ChanceAvailable||!CanRequestChance())return;
+            if(!ChanceAvailable)return;
             var main=SynchronizationContext.Current;
             var ad=showingAd=readyAd;
             readyAd=null;
@@ -157,6 +191,13 @@ namespace LastCaravan
                 events.transform.SetParent(transform);
             }
 #endif
+            // Count exposure even when the player dismisses before earning a reward.
+            int opened=0;
+            ad.OnAdFullScreenContentOpened+=()=>{
+                if(Interlocked.Exchange(ref opened,1)!=0)return;
+                long openedAt=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                main.Post(_=>RecordAdView(openedAt),null);
+            };
             ad.OnAdFullScreenContentClosed+=()=>main.Post(_=>{
                 if(!this||ad!=showingAd)return;
                 // Allow a late reward callback to reach the main thread after dismissal.
@@ -183,9 +224,6 @@ namespace LastCaravan
             showingAd=null;
             ad.Destroy();
             if(!closed||!earnedBonus||!EmpireRun.Lost)return;
-            sessionRewards++;
-            PlayerPrefs.SetInt(ChanceKey+"count",DailyRewards+1);
-            PlayerPrefs.SetInt(ChanceKey+"day",Today);
             PlayerPrefs.SetString(ChanceKey+"last",DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString());
             PlayerPrefs.Save();
             StartEmpire(false,EmpireRun.Level);
